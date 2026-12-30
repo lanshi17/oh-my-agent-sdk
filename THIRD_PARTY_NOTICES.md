@@ -9,3 +9,8 @@ established by that Python SDK.
 The original license is reproduced in
 [`THIRD_PARTY_LICENSE_DEEPSEEK_HARNESS`](THIRD_PARTY_LICENSE_DEEPSEEK_HARNESS)
 and the adapted package is distributed under the MIT License in [`LICENSE`](LICENSE).
+
+The Python bundled runtime is distributed separately as
+`oh-my-agent-sdk-runtime-bin`. It bundles Node.js, `@deepseek-ai/dsh` and
+`@deepseek-harness-pi/dsh-pi`; its third-party notices and license texts are
+included in that distribution.

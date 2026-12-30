@@ -25,13 +25,36 @@ runs the architecture gate in `tests/test_architecture.py`.
 python -m pip install oh-my-agent-sdk
 ```
 
-Install a compatible runtime separately. The default launcher lookup expects `dsh-pi` on `PATH`:
+`pip` installs the matching `oh-my-agent-sdk-runtime-bin` platform wheel
+automatically. It contains a pinned Node.js 24.22.3 binary, a pruned DSH 0.4.1
+runtime and the bundled dsh-pi SDK payload, so no system Node.js, Bun, `dsh` or
+`dsh-pi` is needed. Published runtime wheels cover Linux x64/arm64
+(manylinux 2.28), macOS x64/arm64 (macOS 14+) and Windows x64. Unsupported
+platforms fail installation instead of leaving an unusable wheel.
+
+Launcher resolution order is:
+
+1. explicit `dsh_bin` / `AgentHarnessConfig.dsh_bin`;
+2. the installed platform runtime (`oh-my-agent-sdk-runtime-bin`);
+3. `dsh-pi` on `PATH`.
+
+The bundled runtime launches the real dsh-pi launcher under its bundled Node
+binary. It keeps dsh-pi's private data directory (`~/.dsh-pi/data` in a packaged
+install), so existing sessions, credentials, provider catalog and SQLite state
+remain compatible with an installed `dsh-pi`. `DSH_PI_DSH` still overrides the
+host command used by dsh-pi when explicitly set. `dsh_home` / `DSH_HOME` is
+forwarded for external compatible runtimes; dsh-pi owns its own data directory
+and ignores it.
+
+For Python on an unsupported platform, install the SDK without the platform
+dependency (`python -m pip install --no-deps oh-my-agent-sdk pydantic`) and
+install a compatible runtime separately:
 
 ```sh
 npm install -g @deepseek-harness-pi/dsh-pi
 ```
 
-Pass `dsh_bin` to select another launcher path or command name. A compatible `dsh` CLI works the same way; point `dsh_home` or `DSH_HOME` at its profile home when that runtime requires one. `dsh-pi` owns its private data directory and does not require `dsh_home`.
+Pass `dsh_bin` to select another launcher path or command name. A compatible `dsh` CLI works the same way; point `dsh_home` or `DSH_HOME` at its profile home when that runtime requires one. Model credentials are still required (for example `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`, or dsh-pi's saved credential store); the bundled runtime does not create credentials or a provider TUI wizard. Optional plugins installed through the runtime's plugin manager may still need `pnpm` or network access.
 
 ## Quick start
 
@@ -66,7 +89,7 @@ with AgentHarness(
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `dsh_bin` | resolved from `PATH` (`dsh-pi`) | Launcher command or path |
+| `dsh_bin` | bundled platform runtime, then `PATH` (`dsh-pi`) | Launcher command or path |
 | `profile` | `"sdk"` | Runtime profile passed as `--profile <profile>` |
 | `patches` | `()` | Ordered patch files forwarded as `--patch <path>` |
 | `dsh_home` | `None` | Optional `DSH_HOME` forwarded to the child environment |
@@ -159,16 +182,25 @@ Run from the `python/` directory:
 ```sh
 cd python
 uv venv
-uv pip install --python .venv/bin/python -e ".[test]"
+uv pip install --python .venv/bin/python -e ./runtime-bin -e ".[test]"
 .venv/bin/python -m pytest
-uv build
-python -m twine check dist/*
+
+# Build and test the bundled platform runtime (native platform only):
+python runtime-bin/build_runtime.py
+uv build --wheel --out-dir runtime-bin/dist runtime-bin
+uv build --wheel --out-dir dist
+.venv/bin/python scripts/smoke_runtime.py \
+  --sdk-wheel dist/oh_my_agent_sdk-0.1.0-py3-none-any.whl \
+  --runtime-wheel runtime-bin/dist/oh_my_agent_sdk_runtime_bin-0.1.0-*.whl
 ```
 
 Release publication uses GitHub Actions Trusted Publishing from the repository
 workflow `.github/workflows/release.yml` (environment `pypi`, tag `v<version>`).
-Configure a PyPI pending publisher for this repository and workflow before the
-first tag.
+Configure pending publishers for both `oh-my-agent-sdk` and
+`oh-my-agent-sdk-runtime-bin` pointing at this repository, workflow and `pypi`
+environment before the first tag. Release jobs build the five runtime wheels
+natively, validate names/sizes/metadata and run the installed-wheel smoke on
+each platform, then publish the runtime wheels before the SDK wheel.
 
 ## License
 

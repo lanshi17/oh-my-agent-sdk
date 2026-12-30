@@ -19,6 +19,10 @@ python/                  Python SDK (module `oh_my_agent_sdk`)
     __init__.py          composition root
     api.py client.py models.py errors.py   thin compatibility facades
   tests/test_architecture.py
+  runtime-bin/           `oh-my-agent-sdk-runtime-bin` platform wheel
+                         (module `oh_my_agent_sdk_runtime`, pinned Node + pruned DSH/dsh-pi closure)
+  scripts/smoke_runtime.py
+                         clean-venv installed-wheel end-to-end smoke
 java/                    Java SDK (Maven `io.github.lanshi17:oh-my-agent-sdk`)
   src/main/java/io/github/lanshi17/ohmyagent/sdk/
     domain/
@@ -39,7 +43,7 @@ dependency direction.
 | Layer | Python | Java | Owns | Must not contain |
 | --- | --- | --- | --- | --- |
 | `domain/` | `python/src/oh_my_agent_sdk/domain/` | `java/.../sdk/domain/` | Wire models and validation (`models`), error vocabulary (`errors`), run-event projection and activity state (`runs`) | Subprocesses, threads, sockets, filesystem I/O, logging, orchestration loops |
-| interface / runtime | `python/src/oh_my_agent_sdk/interface/client.py` | `java/.../sdk/runtime/HarnessClient.java`, `HarnessConfig.java`, `NotificationSubscription.java`, `UserQuestionHandler.java`, `QueryResponse.java` | Launcher/command resolution, child process lifecycle, stdio framing, request/response pairing, notification subscriptions, typed protocol methods | High-level `run()` / `Session` lifecycle decisions, event-to-result business rules |
+| interface / runtime | `python/src/oh_my_agent_sdk/interface/client.py` | `java/.../sdk/runtime/HarnessClient.java`, `HarnessConfig.java`, `NotificationSubscription.java`, `UserQuestionHandler.java`, `QueryResponse.java` | Launcher/command resolution (explicit `dsh_bin` → bundled runtime → `PATH`), child process lifecycle, stdio framing, request/response pairing, notification subscriptions, typed protocol methods | High-level `run()` / `Session` lifecycle decisions, event-to-result business rules |
 | `service/` | `python/src/oh_my_agent_sdk/service/harness.py` | `java/.../sdk/service/AgentHarness.java`, `AgentHarnessConfig.java`, `Session.java` | Startup policy, saved-route resolution, `AgentHarness` and `Session` lifecycle, command/prompt activity loops | Raw stdio framing, JSON-RPC decoding, process teardown primitives |
 | composition | `python/src/oh_my_agent_sdk/__init__.py` and facades `api.py`, `client.py`, `models.py`, `errors.py` | Java callers import the public classes from `domain`, `runtime` and `service` directly | Public import surface and compatibility re-exports | Layer implementations in facades |
 

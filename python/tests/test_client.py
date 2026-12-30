@@ -1126,6 +1126,7 @@ def _install_fake_dsh_pi(
     """Install a fake dsh-pi executable on PATH for default-launch tests."""
     if sys.platform == "win32":
         pytest.skip("PATH-based fake executables use a POSIX shebang")
+    monkeypatch.setattr(HarnessClient, "_resolve_bundled_launch", lambda self, env: None)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     runtime = bin_dir / "dsh-pi"
@@ -1228,6 +1229,7 @@ def test_client_reports_missing_dsh_pi_runtime(tmp_path: Path, monkeypatch: pyte
     empty = tmp_path / "empty-bin"
     empty.mkdir()
     monkeypatch.setenv("PATH", str(empty))
+    monkeypatch.setattr(HarnessClient, "_resolve_bundled_launch", lambda self, env: None)
 
     with pytest.raises(FileNotFoundError, match="Unable to locate the `dsh-pi` runtime"):
         HarnessClient(HarnessConfig()).start()

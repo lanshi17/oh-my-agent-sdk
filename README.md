@@ -8,20 +8,34 @@ The runtime stays responsible for the agent loop, tools, sessions, credentials a
 
 | Language | Directory | Distribution | Requirements |
 | --- | --- | --- | --- |
-| Python | [`python/`](python/README.md) | PyPI `oh-my-agent-sdk`, module `oh_my_agent_sdk` | Python >= 3.10, `pydantic>=2.12,<3` |
-| Java | [`java/`](java/README.md) | Maven `io.github.lanshi17:oh-my-agent-sdk` | Java 21+, Jackson Databind |
+| Python | [`python/`](python/README.md) | PyPI `oh-my-agent-sdk`, module `oh_my_agent_sdk` | Python >= 3.10, `pydantic>=2.12,<3`; runtime bundled by platform wheel |
+| Java | [`java/`](java/README.md) | Maven `io.github.lanshi17:oh-my-agent-sdk` | Java 21+, Jackson Databind; install a compatible runtime separately |
 
 Both implementations are layered as `domain` → runtime interface (`interface/` in Python, `runtime/` in Java because `interface` is a Java keyword) → orchestration `service`. See [ARCHITECTURE.md](ARCHITECTURE.md) for directory responsibilities, enforced dependency rules and the contract new language SDKs implement.
 
-## Install a runtime
+## Runtime installation
 
-Install a compatible runtime separately. The default launcher lookup expects `dsh-pi` on `PATH`:
+The Python SDK installs its own platform runtime through the pinned
+`oh-my-agent-sdk-runtime-bin` dependency; no system Node.js, Bun or external
+`dsh-pi`/`dsh` is needed on supported platforms:
+
+```sh
+python -m pip install oh-my-agent-sdk
+```
+
+Published runtime wheels cover Linux x64/arm64 (manylinux 2.28), macOS x64/arm64
+(macOS 14+) and Windows x64. Unsupported platforms fail wheel resolution at
+install time. Launcher resolution is: explicit `dsh_bin`/`dshBin` first, then
+the bundled Python runtime, then `dsh-pi` on `PATH`.
+
+For the Java SDK, or for Python on an unsupported platform, install a compatible
+runtime separately:
 
 ```sh
 npm install -g @deepseek-harness-pi/dsh-pi
 ```
 
-Pass an explicit launcher path or command name in each SDK. A compatible `dsh` CLI works the same way; point `dsh_home` / `DSH_HOME` at its profile home when that runtime requires one. `dsh-pi` owns its private data directory and does not require `dsh_home`.
+Pass an explicit launcher path or command name in each SDK. A compatible `dsh` CLI works the same way; point `dsh_home` / `DSH_HOME` at its profile home when that runtime requires one. `dsh-pi` owns its private data directory and does not require `dsh_home`. The bundled runtime keeps those same dsh-pi paths and saved provider catalog; model credentials still come from the launch environment or dsh-pi's credential settings.
 
 ## Quick starts
 
@@ -74,10 +88,14 @@ Python (from `python/`):
 
 ```sh
 uv venv
-uv pip install --python .venv/bin/python -e ".[test]"
+uv pip install --python .venv/bin/python -e ./runtime-bin -e ".[test]"
 .venv/bin/python -m pytest
-uv build
-python -m twine check dist/*
+python runtime-bin/build_runtime.py
+uv build --wheel --out-dir dist
+uv build --wheel --out-dir runtime-bin/dist runtime-bin
+.venv/bin/python scripts/smoke_runtime.py \
+  --sdk-wheel dist/oh_my_agent_sdk-0.1.0-py3-none-any.whl \
+  --runtime-wheel runtime-bin/dist/oh_my_agent_sdk_runtime_bin-0.1.0-*.whl
 ```
 
 Java (from `java/`):
@@ -87,7 +105,10 @@ mvn test
 mvn verify
 ```
 
-CI runs Python tests on 3.10/3.13/3.14, Python package builds, and Java verification on 21/25.
+CI runs Python tests on 3.10/3.13/3.14, Python package builds, the bundled
+Linux runtime wheel plus installed-wheel smoke, and Java verification on 21/25.
+Release tags build runtime wheels natively for all five supported platforms,
+then publish `oh-my-agent-sdk-runtime-bin` before `oh-my-agent-sdk`.
 
 ## License
 

@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling==1.32.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "oh-my-agent-sdk-runtime-bin"
+version = "0.1.0"
+description = "Bundled dsh-pi SDK runtime for the oh-my-agent-sdk Python client"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = [
+  "LICENSE",
+  "THIRD_PARTY_NOTICES.md",
+  "THIRD_PARTY_LICENSE_DEEPSEEK_HARNESS",
+  "THIRD_PARTY_LICENSE_NODE",
+]
+authors = [{ name = "lanshi17" }]
+
+[project.urls]
+Homepage = "https://github.com/lanshi17/oh-my-agent-sdk"
+Documentation = "https://github.com/lanshi17/oh-my-agent-sdk#readme"
+Issues = "https://github.com/lanshi17/oh-my-agent-sdk/issues"
+Source = "https://github.com/lanshi17/oh-my-agent-sdk"
+
+[tool.hatch.build]
+artifacts = ["src/oh_my_agent_sdk_runtime/runtime/**"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/oh_my_agent_sdk_runtime"]
+# Twine 6.2.0, used by the release job, accepts core metadata through 2.4.
+core-metadata-version = "2.4"
+
+[tool.hatch.build.targets.wheel.hooks.custom]
+path = "hatch_build.py"
+
+[tool.hatch.build.targets.sdist]
+core-metadata-version = "2.4"
+
+[tool.hatch.build.targets.sdist.hooks.custom]
+path = "hatch_build.py"

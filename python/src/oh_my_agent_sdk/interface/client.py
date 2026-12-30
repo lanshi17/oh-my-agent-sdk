@@ -608,22 +608,37 @@ class HarnessClient:
             parts.append("stderr tail:\n" + "\n".join(self._stderr_lines))
         return "\n".join(parts)
 
-    def _resolve_dsh_bin(self, env: dict[str, str]) -> str:
+    def _resolve_bundled_launch(self, env: dict[str, str]) -> tuple[str, ...] | None:
+        try:
+            from oh_my_agent_sdk_runtime import resolve_bundled_runtime
+        except ImportError:
+            return None
+        try:
+            runtime = resolve_bundled_runtime()
+        except (FileNotFoundError, ValueError):
+            return None
+        env.setdefault("DSH_PI_DSH", runtime.host_command)
+        return runtime.launch_args
+
+    def _resolve_dsh_launch(self, env: dict[str, str]) -> tuple[str, ...]:
         if self.config.dsh_bin is not None:
             requested = self.config.dsh_bin.strip()
             if not requested:
                 raise ValueError("HarnessConfig requires a non-empty dsh_bin")
             path = Path(requested).expanduser()
             if path.is_absolute() or path.exists() or "/" in requested or "\\" in requested:
-                return str(path.resolve())
-            return requested
+                return (str(path.resolve()),)
+            return (requested,)
+        bundled = self._resolve_bundled_launch(env)
+        if bundled is not None:
+            return bundled
         executable = shutil.which("dsh-pi", path=env.get("PATH"))
         if executable is None:
             raise FileNotFoundError(
-                "Unable to locate the `dsh-pi` runtime. Install @deepseek-harness-pi/dsh-pi "
-                "or pass dsh_bin explicitly."
+                "Unable to locate the `dsh-pi` runtime. Install the oh-my-agent-sdk platform "
+                "wheel, install @deepseek-harness-pi/dsh-pi, or pass dsh_bin explicitly."
             )
-        return executable
+        return (executable,)
 
     def _merged_env(self) -> dict[str, str]:
         env = os.environ.copy()
@@ -642,9 +657,9 @@ class HarnessClient:
             return None
         env = self._merged_env()
         try:
-            executable = self._resolve_dsh_bin(env)
+            command = self._resolve_dsh_launch(env)
             completed = subprocess.run(
-                [executable, "data", "models"],
+                [*command, "data", "models"],
                 cwd=None if self.config.cwd is None else str(Path(self.config.cwd).resolve()),
                 env=env,
                 stdin=subprocess.DEVNULL,
@@ -678,7 +693,7 @@ class HarnessClient:
         return None
 
     def _default_launch_args(self, env: dict[str, str]) -> tuple[str, ...]:
-        base = (self._resolve_dsh_bin(env),)
+        base = self._resolve_dsh_launch(env)
         if self.config.dsh_home is not None:
             if not self.config.dsh_home.strip():
                 raise ValueError("HarnessConfig requires a non-empty dsh_home")

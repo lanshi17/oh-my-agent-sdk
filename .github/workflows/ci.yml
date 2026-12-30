@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-python@v6.3.0
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install -e ".[test]"
+      - run: python -m pip install -e ./runtime-bin -e ".[test]"
         working-directory: python
       - run: python -m pytest
         working-directory: python
@@ -48,6 +48,52 @@ jobs:
       - run: python -m build
         working-directory: python
       - run: python -m twine check dist/*
+        working-directory: python
+
+  python-runtime:
+    name: Python bundled runtime (linux-x64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6.3.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: '24.22.3'
+      - run: python -m pip install build twine==6.2.0
+      - run: python runtime-bin/build_runtime.py
+        working-directory: python
+      - run: python -m build --wheel
+        working-directory: python/runtime-bin
+      - run: python -m twine check dist/*
+        working-directory: python/runtime-bin
+      - run: python -m build --wheel
+        working-directory: python
+      - run: python -m twine check dist/*
+        working-directory: python
+      - name: Check runtime wheel size
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          wheel = next(Path("runtime-bin/dist").glob("*.whl"))
+          size = wheel.stat().st_size
+          if size >= 100_000_000:
+              raise SystemExit(f"{wheel.name} is {size} bytes; PyPI accepts at most 100000000 by default")
+          print(f"{wheel.name}: {size} bytes")
+          PY
+        working-directory: python
+      - name: Run installed-wheel smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$(find dist -maxdepth 1 -name 'oh_my_agent_sdk-*.whl' -print -quit)"
+          runtime="$(find runtime-bin/dist -maxdepth 1 -name 'oh_my_agent_sdk_runtime_bin-*.whl' -print -quit)"
+          python scripts/smoke_runtime.py --sdk-wheel "$sdk" --runtime-wheel "$runtime"
         working-directory: python
 
   java:
