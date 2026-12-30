@@ -1,45 +1,99 @@
 # Architecture
 
-`oh-my-agent-sdk` separates stable protocol/run semantics from runtime
-transport and high-level orchestration. Dependencies point inward only:
+`oh-my-agent-sdk` is a multi-language SDK repository. Each language package
+separates stable protocol/run semantics from runtime transport and high-level
+orchestration. Dependencies point inward only:
 
 ```text
-service/ (orchestration) ──▶ interface/ (runtime) ──▶ domain/ (contract + semantics)
+service/ (orchestration) ──▶ interface/runtime (transport) ──▶ domain/ (contract + semantics)
 ```
 
-The repository root `oh_my_agent_sdk` package is a composition root. The
-legacy modules `api.py`, `client.py`, `models.py` and `errors.py` are thin
-re-export facades kept for existing imports.
+Language packages live as sibling directories:
+
+```text
+python/                  Python SDK (module `oh_my_agent_sdk`)
+  src/oh_my_agent_sdk/
+    domain/              models.py, errors.py, runs.py
+    interface/           client.py
+    service/             harness.py
+    __init__.py          composition root
+    api.py client.py models.py errors.py   thin compatibility facades
+  tests/test_architecture.py
+java/                    Java SDK (Maven `io.github.lanshi17:oh-my-agent-sdk`)
+  src/main/java/io/github/lanshi17/ohmyagent/sdk/
+    domain/
+      models/            wire models and strict validation
+      errors/            exception vocabulary
+      runs/              RunResult, RunActivity, RunProjection
+    runtime/             runtime interface: HarnessClient, HarnessConfig, subscriptions
+    service/             AgentHarness, AgentHarnessConfig, Session
+  src/test/java/.../architecture/ArchitectureTest.java
+```
+
+The Python `interface/` layer is named `runtime/` in Java because `interface` is
+a reserved Java keyword. It owns the same responsibilities and obeys the same
+dependency direction.
 
 ## Directory responsibilities
 
-| Directory | Responsibility | Owns | Must not contain |
-| --- | --- | --- | --- |
-| `domain/` | Language-level domain contract and pure semantics | Wire models and validation (`models.py`), error vocabulary (`errors.py`), run-event projection and activity state (`runs.py`) | Subprocesses, threads, sockets, filesystem I/O, orchestration loops |
-| `interface/` | Runtime process and wire boundary | Launcher/command resolution, child process lifecycle, stdio framing, request/response pairing, notification subscriptions, typed protocol methods (`client.py`) | High-level `run()` / `Session` lifecycle decisions, event-to-result business rules |
-| `service/` | Orchestration service | Startup policy, saved-route resolution, `AgentHarness` and `Session` lifecycle, command/prompt activity loops (`harness.py`) | Raw stdio framing, JSON-RPC decoding, process teardown primitives |
+| Layer | Python | Java | Owns | Must not contain |
+| --- | --- | --- | --- | --- |
+| `domain/` | `python/src/oh_my_agent_sdk/domain/` | `java/.../sdk/domain/` | Wire models and validation (`models`), error vocabulary (`errors`), run-event projection and activity state (`runs`) | Subprocesses, threads, sockets, filesystem I/O, logging, orchestration loops |
+| interface / runtime | `python/src/oh_my_agent_sdk/interface/client.py` | `java/.../sdk/runtime/HarnessClient.java`, `HarnessConfig.java`, `NotificationSubscription.java`, `UserQuestionHandler.java`, `QueryResponse.java` | Launcher/command resolution, child process lifecycle, stdio framing, request/response pairing, notification subscriptions, typed protocol methods | High-level `run()` / `Session` lifecycle decisions, event-to-result business rules |
+| `service/` | `python/src/oh_my_agent_sdk/service/harness.py` | `java/.../sdk/service/AgentHarness.java`, `AgentHarnessConfig.java`, `Session.java` | Startup policy, saved-route resolution, `AgentHarness` and `Session` lifecycle, command/prompt activity loops | Raw stdio framing, JSON-RPC decoding, process teardown primitives |
+| composition | `python/src/oh_my_agent_sdk/__init__.py` and facades `api.py`, `client.py`, `models.py`, `errors.py` | Java callers import the public classes from `domain`, `runtime` and `service` directly | Public import surface and compatibility re-exports | Layer implementations in facades |
 
-Rules enforced by `tests/test_architecture.py`:
+## Enforced rules
+
+Python — `python/tests/test_architecture.py`:
 
 - `domain` imports only `domain` and side-effect-free libraries; I/O modules are rejected.
 - `interface` imports only `domain` and `interface`; it never imports the orchestration service.
-- `service` imports `domain` and `interface`; it never reaches back into runtime internals beyond the interface API.
+- `service` imports `domain`, `interface` and `service`; it never reaches back into runtime internals beyond the interface API.
 - Top-level modules are composition or compatibility facades only and contain no classes or functions.
+
+Java — `java/src/test/java/.../architecture/ArchitectureTest.java`:
+
+- package declarations match their layer directory and source trees contain only `domain`, `runtime` and `service` packages
+- `domain` imports only `domain` packages and pure data libraries, never `java.io`, `java.nio.file`, `java.net`, concurrency, logging or process APIs
+- `runtime` imports only `domain` and `runtime`, never `service`
+- `service` imports `domain`, `runtime` and `service`; it never reaches into runtime internals outside the public runtime API
 
 ## Multi-language SDK boundary
 
 The domain vocabulary and run-result semantics are the stable contract:
 
-- Wire shapes, error vocabulary, and event-to-`RunResult` projection must keep
-  the same meaning and behavior (`domain/` requires no rewrite for new language SDKs).
-- A new language SDK implements its own `interface` adapter over the same
-  newline-delimited JSON-RPC stdio protocol and its own `service` orchestration
-  over that adapter. Transport mechanics and concurrency primitives may differ
-  by language; domain semantics must not.
+- Wire shapes, error vocabulary, and event-to-`RunResult` projection keep the
+  same meaning and behavior across languages (`domain/` requires no rewrite for
+  new language SDKs).
+- Every language SDK has its own `domain` mirror of that contract, its own
+  runtime interface adapter over the same newline-delimited JSON-RPC stdio
+  protocol, and its own orchestration service over that adapter. Transport
+  mechanics and concurrency primitives may differ by language; domain semantics
+  must not.
 - Language implementations live as sibling packages/directories and depend on
   the domain contract without changing it. They never add language-specific
   branches to the runtime domain.
+- The Python domain layer is intentionally thin and pure so other languages can
+  mirror its semantics directly or generate their types from the shared wire
+  contract. The Java domain is a direct semantic mirror: same models, strict
+  validation, exception vocabulary and run projection.
+- Error names map by language convention: Python `HarnessError` /
+  `TransportClosedError` / `SdkProtocolError` / `JsonRpcError` correspond to
+  Java `HarnessException` / `TransportClosedException` / `SdkProtocolException` /
+  `JsonRpcException`. Java adds `ValidationException` for strict domain input
+  validation and `HarnessTimeoutException` for request and notification wait
+  deadlines.
 
-The Python domain layer stays intentionally thin and pure so other languages
-can mirror its semantics directly or generate their types from the shared wire
-contract.
+### Adding another language
+
+1. Add a sibling directory (for example `typescript/`) with its own package
+   metadata.
+2. Mirror the domain wire models, error vocabulary and run projection behavior
+   from the existing domain layer; do not change existing domain files or add
+   language branches to them.
+3. Implement the runtime interface over the same stdio JSON-RPC protocol and
+   the orchestration service over that interface.
+4. Add an architecture/import gate equivalent to the existing Python and Java
+   tests, plus behavior tests for protocol routing, run projection and Session
+   isolation.

@@ -14,8 +14,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: Build distributions
+  python-build:
+    name: Build Python distributions
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -27,6 +27,7 @@ jobs:
           python-version: '3.12'
       - name: Verify tag matches package version
         if: github.ref_type == 'tag'
+        working-directory: python
         run: |
           python - <<'PY'
           import os
@@ -41,17 +42,19 @@ jobs:
           PY
       - run: python -m pip install build twine==6.2.0
       - run: python -m build
+        working-directory: python
       - run: python -m twine check dist/*
+        working-directory: python
       - uses: actions/upload-artifact@v7.0.1
         with:
           name: python-dist
-          path: dist/
+          path: python/dist/
           if-no-files-found: error
           retention-days: 7
 
-  publish:
+  publish-python:
     name: Publish to PyPI
-    needs: build
+    needs: python-build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: pypi
@@ -65,3 +68,25 @@ jobs:
           path: dist
       - name: Publish
         uses: pypa/gh-action-pypi-publish@release/v1
+
+  java-build:
+    name: Build Java jar
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: mvn -B -DskipTests package
+        working-directory: java
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: java-dist
+          path: java/target/oh-my-agent-sdk-0.1.0.jar
+          if-no-files-found: error
+          retention-days: 7
