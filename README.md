@@ -9,7 +9,7 @@ The runtime stays responsible for the agent loop, tools, sessions, credentials a
 | Language | Directory | Distribution | Requirements |
 | --- | --- | --- | --- |
 | Python | [`python/`](python/README.md) | PyPI `oh-my-agent-sdk`, module `oh_my_agent_sdk` | Python >= 3.10, `pydantic>=2.12,<3` |
-| Java | [`java/`](java/README.md) | Maven `io.github.lanshi17:oh-my-agent-sdk` | Java 17+, Jackson Databind |
+| Java | [`java/`](java/README.md) | Maven `io.github.lanshi17:oh-my-agent-sdk` | Java 21+, Jackson Databind |
 
 Both implementations are layered as `domain` → runtime interface (`interface/` in Python, `runtime/` in Java because `interface` is a Java keyword) → orchestration `service`. See [ARCHITECTURE.md](ARCHITECTURE.md) for directory responsibilities, enforced dependency rules and the contract new language SDKs implement.
 
@@ -87,7 +87,7 @@ mvn test
 mvn verify
 ```
 
-CI runs Python tests on 3.10/3.13/3.14, Python package builds, and Java verification on 17/21/25.
+CI runs Python tests on 3.10/3.13/3.14, Python package builds, and Java verification on 21/25.
 
 ## License
 

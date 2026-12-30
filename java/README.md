@@ -6,7 +6,7 @@ The runtime stays responsible for the agent loop, tools, sessions, credentials a
 
 ## Requirements
 
-- Java 17 or newer
+- Java 21 or newer
 - Maven 3.9+ (build)
 - A compatible runtime on `PATH` (`dsh-pi`) or an explicit `dshBin`
 
