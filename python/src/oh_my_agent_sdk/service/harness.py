@@ -1,13 +1,11 @@
-"""
-
-from __future__ import annotations
-
-Orchestration service: high-level harness and session lifecycle.
+"""Orchestration service: high-level harness and session lifecycle.
 
 The service composes the runtime interface (``HarnessClient``) with pure
 run-domain projection. It owns lazy startup, session handles and command/prompt
 activity loops; transport and wire parsing stay in the interface layer.
 """
+
+from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
