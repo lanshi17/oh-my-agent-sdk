@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling==1.32.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "oh-my-agent-sdk"
+version = "0.1.0"
+description = "Python SDK for driving dsh-pi and compatible DSH runtimes over stdio JSON-RPC"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+authors = [{ name = "lanshi17" }]
+dependencies = [
+  "pydantic>=2.12,<3",
+]
+
+[project.urls]
+Homepage = "https://github.com/lanshi17/oh-my-agent-sdk"
+Documentation = "https://github.com/lanshi17/oh-my-agent-sdk#readme"
+Issues = "https://github.com/lanshi17/oh-my-agent-sdk/issues"
+Source = "https://github.com/lanshi17/oh-my-agent-sdk"
+
+[project.optional-dependencies]
+test = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/oh_my_agent_sdk"]
+# Twine 6.2.0, used by the release job, accepts core metadata through 2.4.
+core-metadata-version = "2.4"
+
+[tool.hatch.build.targets.sdist]
+# Twine 6.2.0, used by the release job, accepts core metadata through 2.4.
+core-metadata-version = "2.4"
