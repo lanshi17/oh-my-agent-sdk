@@ -4,6 +4,19 @@ Python client SDK for driving a `dsh-pi` (or compatible DeepSeek Harness `dsh`) 
 
 This package is a standalone distribution of the Python SDK protocol client, adapted for `dsh-pi`'s `sdk` profile. The runtime stays responsible for the agent loop, tools, sessions, credentials and shutdown; this client owns the subprocess, JSON-RPC framing and Session activity.
 
+## Architecture
+
+The package splits stable domain semantics from the runtime interface and the
+orchestration service:
+
+```text
+service/ (AgentHarness, Session) -> interface/ (HarnessClient, stdio JSON-RPC) -> domain/ (models, errors, run projection)
+```
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for directory responsibilities, enforced
+dependency rules and the contract future language SDKs implement. `pytest`
+runs the architecture gate in `tests/test_architecture.py`.
+
 ## Install
 
 ```sh

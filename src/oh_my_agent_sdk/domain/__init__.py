@@ -1,0 +1,51 @@
+"""Domain layer: wire models, error vocabulary and pure run semantics."""
+
+from .errors import HarnessError, JsonRpcError, SdkProtocolError, TransportClosedError
+from .models import (
+    ApprovalRequestParams,
+    ApprovalRequestResult,
+    CommandErrorResult,
+    CommandExecution,
+    CommandResult,
+    CommandSuccessResult,
+    IncomingRequest,
+    InitializeResponse,
+    JsonObject,
+    JsonScalar,
+    JsonValue,
+    Notification,
+    ResumeSessionOptions,
+    ServerInfo,
+    UserQuestionAnswer,
+    UserQuestionAnswerItem,
+    UserQuestionRequest,
+)
+from .runs import RunActivity, RunResult, final_response, finish_reason
+
+__all__ = [
+    "HarnessError",
+    "JsonRpcError",
+    "SdkProtocolError",
+    "TransportClosedError",
+    "ApprovalRequestParams",
+    "ApprovalRequestResult",
+    "CommandErrorResult",
+    "CommandExecution",
+    "CommandResult",
+    "CommandSuccessResult",
+    "IncomingRequest",
+    "InitializeResponse",
+    "JsonObject",
+    "JsonScalar",
+    "JsonValue",
+    "Notification",
+    "ResumeSessionOptions",
+    "ServerInfo",
+    "UserQuestionAnswer",
+    "UserQuestionAnswerItem",
+    "UserQuestionRequest",
+    "RunActivity",
+    "RunResult",
+    "final_response",
+    "finish_reason",
+]

@@ -1,10 +1,23 @@
-from .api import AgentHarness, AgentHarnessConfig, RunResult, Session
-from .client import HarnessClient, HarnessConfig, UserQuestionHandler
-from .errors import HarnessError, JsonRpcError, SdkProtocolError, TransportClosedError
-from .models import (
-    ApprovalRequestParams, ApprovalRequestResult, IncomingRequest, InitializeResponse,
-    JsonObject, Notification, ResumeSessionOptions, ServerInfo, UserQuestionAnswer, UserQuestionAnswerItem, UserQuestionRequest,
+"""Public composition root for the layered SDK."""
+
+from .domain.errors import HarnessError, JsonRpcError, SdkProtocolError, TransportClosedError
+from .domain.models import (
+    ApprovalRequestParams,
+    ApprovalRequestResult,
+    CommandExecution,
+    IncomingRequest,
+    InitializeResponse,
+    JsonObject,
+    Notification,
+    ResumeSessionOptions,
+    ServerInfo,
+    UserQuestionAnswer,
+    UserQuestionAnswerItem,
+    UserQuestionRequest,
 )
+from .domain.runs import RunResult
+from .interface.client import HarnessClient, HarnessConfig, UserQuestionHandler
+from .service.harness import AgentHarness, AgentHarnessConfig, Session
 
 __all__ = [
     "AgentHarness",
@@ -18,14 +31,15 @@ __all__ = [
     "UserQuestionRequest",
     "UserQuestionAnswer",
     "UserQuestionAnswerItem",
-    "SdkProtocolError",
     "HarnessError",
     "JsonRpcError",
     "TransportClosedError",
+    "SdkProtocolError",
     "ApprovalRequestParams",
     "ApprovalRequestResult",
     "IncomingRequest",
     "InitializeResponse",
+    "CommandExecution",
     "JsonObject",
     "Notification",
     "ServerInfo",
