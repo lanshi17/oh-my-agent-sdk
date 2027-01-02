@@ -1,0 +1,20 @@
+add_executable(oh_my_agent_sdk_domain_tests domain_tests.cpp)
+target_compile_features(oh_my_agent_sdk_domain_tests PRIVATE cxx_std_23)
+target_link_libraries(oh_my_agent_sdk_domain_tests PRIVATE oh_my_agent_sdk_domain)
+oh_my_agent_sdk_enable_warnings(oh_my_agent_sdk_domain_tests)
+add_test(NAME domain_tests COMMAND oh_my_agent_sdk_domain_tests)
+
+add_executable(oh_my_agent_sdk_domain_architecture_tests architecture_tests.cpp)
+target_compile_features(oh_my_agent_sdk_domain_architecture_tests PRIVATE cxx_std_23)
+oh_my_agent_sdk_enable_warnings(oh_my_agent_sdk_domain_architecture_tests)
+add_test(NAME architecture_tests
+  COMMAND oh_my_agent_sdk_domain_architecture_tests
+          ${CMAKE_SOURCE_DIR}/core ${CMAKE_SOURCE_DIR}/runtime)
+
+find_package(Threads REQUIRED)
+
+add_executable(oh_my_agent_sdk_sdk_tests sdk_tests.cpp)
+target_compile_features(oh_my_agent_sdk_sdk_tests PRIVATE cxx_std_23)
+target_link_libraries(oh_my_agent_sdk_sdk_tests PRIVATE oh_my_agent_sdk_service Threads::Threads)
+oh_my_agent_sdk_enable_warnings(oh_my_agent_sdk_sdk_tests)
+add_test(NAME sdk_tests COMMAND oh_my_agent_sdk_sdk_tests)

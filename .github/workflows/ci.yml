@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [master]
   pull_request:
   workflow_dispatch:
 
@@ -16,7 +17,7 @@ jobs:
   python:
     name: Python ${{ matrix.python }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -29,14 +30,14 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -e ./runtime-bin -e ".[test]"
-        working-directory: python
+        working-directory: bindings/python
       - run: python -m pytest
-        working-directory: python
+        working-directory: bindings/python
 
   python-build:
     name: Build Python distributions
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -46,9 +47,9 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install build twine==6.2.0
       - run: python -m build
-        working-directory: python
+        working-directory: bindings/python
       - run: python -m twine check dist/*
-        working-directory: python
+        working-directory: bindings/python
 
   python-runtime:
     name: Python bundled runtime (linux-x64)
@@ -66,15 +67,15 @@ jobs:
           node-version: '24.22.3'
       - run: python -m pip install build twine==6.2.0
       - run: python runtime-bin/build_runtime.py
-        working-directory: python
+        working-directory: bindings/python
       - run: python -m build --wheel
-        working-directory: python/runtime-bin
+        working-directory: bindings/python/runtime-bin
       - run: python -m twine check dist/*
-        working-directory: python/runtime-bin
+        working-directory: bindings/python/runtime-bin
       - run: python -m build --wheel
-        working-directory: python
+        working-directory: bindings/python
       - run: python -m twine check dist/*
-        working-directory: python
+        working-directory: bindings/python
       - name: Check runtime wheel size
         run: |
           python - <<'PY'
@@ -86,20 +87,20 @@ jobs:
               raise SystemExit(f"{wheel.name} is {size} bytes; PyPI accepts at most 100000000 by default")
           print(f"{wheel.name}: {size} bytes")
           PY
-        working-directory: python
+        working-directory: bindings/python
       - name: Run installed-wheel smoke
         shell: bash
         run: |
           set -euo pipefail
           sdk="$(find dist -maxdepth 1 -name 'oh_my_agent_sdk-*.whl' -print -quit)"
           runtime="$(find runtime-bin/dist -maxdepth 1 -name 'oh_my_agent_sdk_runtime_bin-*.whl' -print -quit)"
-          python scripts/smoke_runtime.py --sdk-wheel "$sdk" --runtime-wheel "$runtime"
-        working-directory: python
+          python ../../scripts/smoke_runtime.py --sdk-wheel "$sdk" --runtime-wheel "$runtime"
+        working-directory: bindings/python
 
   java:
     name: Java ${{ matrix.java }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -114,7 +115,7 @@ jobs:
           java-version: ${{ matrix.java }}
           cache: maven
       - run: mvn -B verify
-        working-directory: java
+        working-directory: bindings/java
 
   cpp:
     name: C++ (gcc, c++23)
@@ -124,6 +125,6 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - run: cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
-      - run: cmake --build cpp/build -j
-      - run: ctest --test-dir cpp/build --output-on-failure
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build -j
+      - run: ctest --test-dir build --output-on-failure

@@ -1,0 +1,7 @@
+add_subdirectory(core)
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/abi/CMakeLists.txt)
+  add_subdirectory(abi)
+endif()
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/integration/CMakeLists.txt)
+  add_subdirectory(integration)
+endif()
