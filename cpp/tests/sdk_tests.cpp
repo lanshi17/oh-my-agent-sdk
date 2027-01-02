@@ -53,6 +53,7 @@ using oh_my_agent_sdk::domain::UserQuestionRequest;
 using oh_my_agent_sdk::domain::ValidationError;
 using oh_my_agent_sdk::runtime::CancellationToken;
 using oh_my_agent_sdk::runtime::HarnessClient;
+using oh_my_agent_sdk::runtime::HarnessConfig;
 using oh_my_agent_sdk::runtime::InitializeOptions;
 using oh_my_agent_sdk::runtime::PromptOptions;
 using oh_my_agent_sdk::runtime::PromptReceipt;
@@ -793,6 +794,25 @@ void test_command_run_and_session_options() {
   }
 }
 
+void test_session_outlives_harness() {
+  TempDir directory;
+  AgentHarnessConfig config;
+  config.cwd = directory.path.string();
+  Session session = [&config]() {
+    AgentHarness harness(config, launch_args("basic"));
+    return harness.start_session("main");
+  }();
+  const RunResult result = session.run("session lifetime");
+  expect(result.session_id == "main" &&
+             result.final_response == "answer: session lifetime",
+         "Session keeps its harness runtime alive");
+  expect(session.harness().config().cwd.has_value() &&
+             *session.harness().config().cwd == config.cwd,
+         "Session retains harness configuration");
+  expect(session.get_working_directory() == "/initial",
+         "Session handle remains usable after original harness scope");
+}
+
 void test_tree_notifications() {
   TempDir directory;
   AgentHarnessConfig config;
@@ -915,6 +935,39 @@ void test_initialize_timeout_and_crash_diagnostics() {
   }
 }
 
+void test_launch_exec_failure_reports_start_error() {
+  TempDir directory;
+  const fs::path script = directory.path / "bad-runtime";
+  {
+    std::ofstream output(script);
+    output << "#!/definitely/not/a/real/interpreter\n";
+  }
+  std::error_code error;
+  fs::permissions(script, fs::perms::owner_all,
+                  fs::perm_options::replace, error);
+  expect(!error, "bad runtime script is executable");
+  HarnessConfig config;
+  config.cwd = directory.path.string();
+  config.dsh_bin = script.string();
+  HarnessClient client(config);
+  bool rejected = false;
+  std::string message;
+  const auto started = Clock::now();
+  try {
+    client.start();
+  } catch (const std::runtime_error& failure) {
+    rejected = true;
+    message = failure.what();
+  }
+  const double elapsed =
+      std::chrono::duration<double>(Clock::now() - started).count();
+  expect(rejected, "exec failure is reported by start()");
+  expect(message.find("Cannot execute") != std::string::npos &&
+             message.find("bad-runtime") != std::string::npos,
+         "exec failure names the executable");
+  expect(elapsed < 2.0, "exec failure fails before initialize timeout");
+}
+
 void test_handler_cancellation_on_close() {
   TempDir directory;
   const fs::path question_dump = directory.path / "question.json";
@@ -944,6 +997,48 @@ void test_handler_cancellation_on_close() {
   expect(cancelled.load(), "close signals the cancellation token");
   expect(!fs::exists(question_dump),
          "late cancelled answer is not written to runtime");
+}
+
+void test_handler_can_close_runtime() {
+  TempDir directory;
+  AgentHarnessConfig config;
+  config.cwd = directory.path.string();
+  std::atomic<bool> entered{false};
+  std::atomic<bool> release{false};
+  std::atomic<bool> closed_from_handler{false};
+  std::atomic<double> close_seconds{0.0};
+  AgentHarness* harness_ptr = nullptr;
+  config.on_user_question = [&](const UserQuestionRequest&,
+                                CancellationToken&) -> JsonValue {
+    entered.store(true);
+    while (!release.load()) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    const auto started = Clock::now();
+    harness_ptr->close();
+    close_seconds.store(
+        std::chrono::duration<double>(Clock::now() - started).count());
+    closed_from_handler.store(true);
+    return cppan::parse(R"({"answers":[]})");
+  };
+  AgentHarness harness(config, launch_args("question"));
+  harness_ptr = &harness;
+  harness.start();
+  const auto deadline = Clock::now() + std::chrono::seconds(3);
+  while (!entered.load() && Clock::now() < deadline) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+  expect(entered.load(), "handler entered before close from handler");
+  release.store(true);
+  const auto done_deadline = Clock::now() + std::chrono::seconds(3);
+  while (!closed_from_handler.load() && Clock::now() < done_deadline) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+  expect(closed_from_handler.load(),
+         "handler thread returns after closing runtime");
+  expect(close_seconds.load() < 0.4,
+         "handler does not wait for its own completion grace period");
+  harness.close();
 }
 
 void test_low_level_client() {
@@ -1410,11 +1505,14 @@ int main(int argc, char** argv) {
     return fake_runtime(argc, argv);
   }
   test_service_prompt_run();
+  test_session_outlives_harness();
   test_command_run_and_session_options();
   test_tree_notifications();
   test_observer_error_releases_subscription();
   test_initialize_timeout_and_crash_diagnostics();
+  test_launch_exec_failure_reports_start_error();
   test_handler_cancellation_on_close();
+  test_handler_can_close_runtime();
   test_low_level_client();
   test_user_question_handler();
   test_user_question_handler_failure();

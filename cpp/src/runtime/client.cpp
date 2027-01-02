@@ -526,6 +526,7 @@ struct QuestionCompletion {
 struct QuestionTask {
   std::shared_ptr<CancellationToken> token;
   std::shared_ptr<QuestionCompletion> completion;
+  std::thread::id thread_id;
 };
 
 struct ClientState : std::enable_shared_from_this<ClientState> {
@@ -722,6 +723,19 @@ struct SpawnedProcess {
       stdout_write.get(), stderr_read.get(), stderr_write.get(),
       null_in.get(),     null_err.get(),
   };
+  int error_pipe[2] = {-1, -1};
+  if (::pipe(error_pipe) != 0) {
+    throw std::runtime_error(std::string("pipe failed: ") +
+                             std::strerror(errno));
+  }
+  Fd error_read(error_pipe[0]);
+  Fd error_write(error_pipe[1]);
+  for (const int fd : error_pipe) {
+    if (::fcntl(fd, F_SETFD, FD_CLOEXEC) != 0) {
+      throw std::runtime_error(std::string("fcntl failed: ") +
+                               std::strerror(errno));
+    }
+  }
 
   const pid_t pid = ::fork();
   if (pid < 0) {
@@ -732,6 +746,10 @@ struct SpawnedProcess {
     if (::dup2(child_stdin, STDIN_FILENO) < 0 ||
         ::dup2(child_stdout, STDOUT_FILENO) < 0 ||
         ::dup2(child_stderr, STDERR_FILENO) < 0) {
+      const int failure = errno;
+      const ssize_t ignored =
+          ::write(error_write.get(), &failure, sizeof failure);
+      (void)ignored;
       ::_exit(127);
     }
     ::fcntl(STDIN_FILENO, F_SETFD, 0);
@@ -741,16 +759,47 @@ struct SpawnedProcess {
       if (fd > STDERR_FILENO) ::close(fd);
     }
     if (cwd.has_value() && ::chdir(cwd->c_str()) != 0) {
-      const char* message = std::strerror(errno);
-      const ssize_t ignored = ::write(STDERR_FILENO, message, std::strlen(message));
+      const int failure = errno;
+      const ssize_t ignored =
+          ::write(error_write.get(), &failure, sizeof failure);
       (void)ignored;
       ::_exit(127);
     }
     ::execve(executable.c_str(), argv.data(), envp.data());
-    const char* message = std::strerror(errno);
-    const ssize_t ignored = ::write(STDERR_FILENO, message, std::strlen(message));
+    const int failure = errno;
+    const ssize_t ignored =
+        ::write(error_write.get(), &failure, sizeof failure);
     (void)ignored;
     ::_exit(127);
+  }
+
+  error_write.reset();
+  int exec_failure = 0;
+  ssize_t status_bytes = 0;
+  do {
+    status_bytes =
+        ::read(error_read.get(), &exec_failure, sizeof exec_failure);
+  } while (status_bytes < 0 && errno == EINTR);
+  error_read.reset();
+  if (status_bytes > 0) {
+    int status = 0;
+    while (::waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+    }
+    if (status_bytes != static_cast<ssize_t>(sizeof exec_failure)) {
+      throw std::runtime_error("Failed to read runtime exec status for " +
+                               executable);
+    }
+    throw std::runtime_error("Cannot execute " + executable + ": " +
+                             std::strerror(exec_failure));
+  }
+  if (status_bytes < 0) {
+    const int read_failure = errno;
+    ::kill(pid, SIGKILL);
+    int status = 0;
+    while (::waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+    }
+    throw std::runtime_error(std::string("Failed to confirm runtime exec for ") +
+                             executable + ": " + std::strerror(read_failure));
   }
 
   SpawnedProcess spawned;
@@ -1235,6 +1284,8 @@ void ClientState::start_user_question(
   }
   const auto token = std::make_shared<CancellationToken>();
   const auto completion = std::make_shared<QuestionCompletion>();
+  const auto task = std::make_shared<QuestionTask>(
+      QuestionTask{token, completion, std::thread::id{}});
   const auto process_handle = current_process();
   UserQuestionRequest request = *parsed;
   const Json incoming_id = incoming.id;
@@ -1247,14 +1298,16 @@ void ClientState::start_user_question(
                     "duplicate user-question requestId", Json::null());
       return;
     }
-    question_tasks.emplace(
-        request.request_id, std::make_shared<QuestionTask>(
-                                QuestionTask{token, completion}));
+    question_tasks.emplace(request.request_id, task);
   }
   try {
     std::thread(
         [self, process_handle, request = std::move(request), handler, token,
-         completion, incoming_id]() mutable {
+         completion, task, incoming_id]() mutable {
+          {
+            std::lock_guard<std::mutex> lock(self->mutex);
+            task->thread_id = std::this_thread::get_id();
+          }
           try {
             if (!token->is_set()) {
               const JsonValue result = handler(request, *token);
@@ -1685,7 +1738,13 @@ void ClientState::close() noexcept {
     }
     const auto deadline = Clock::now() + std::chrono::milliseconds(500);
     for (const auto& task : tasks) {
-      if (task->completion != nullptr) {
+      if (task->completion == nullptr) continue;
+      bool current_thread = false;
+      {
+        std::lock_guard<std::mutex> lock(mutex);
+        current_thread = task->thread_id == std::this_thread::get_id();
+      }
+      if (!current_thread) {
         (void)task->completion->wait_until(deadline);
       }
     }

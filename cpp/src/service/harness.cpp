@@ -102,12 +102,120 @@ using runtime::QueryResponse;
 
 }  // namespace
 
+namespace detail {
+
+struct AgentHarnessState {
+  AgentHarnessConfig config;
+  std::string cwd;
+  std::unique_ptr<runtime::HarnessClient> client;
+  bool initialized = false;
+  std::mutex mutex;
+
+  AgentHarnessState(
+      AgentHarnessConfig config_value,
+      std::optional<std::vector<std::string>> launch_args);
+  ~AgentHarnessState();
+
+  void start();
+  void close() noexcept;
+};
+
+AgentHarnessState::AgentHarnessState(
+    AgentHarnessConfig config_value,
+    std::optional<std::vector<std::string>> launch_args)
+    : config(std::move(config_value)) {
+  const std::string configured_cwd =
+      config.cwd.has_value() && !config.cwd->empty()
+          ? *config.cwd
+          : std::filesystem::current_path().string();
+  cwd = resolve_path(configured_cwd);
+  const std::string runtime_cwd =
+      config.runtime_cwd.has_value()
+          ? resolve_path(*config.runtime_cwd)
+          : cwd;
+  auto env = config.env;
+  if (config.base_url.has_value()) {
+    env["DEEPSEEK_BASE_URL"] = *config.base_url;
+  }
+  if (config.api_key.has_value()) {
+    env["DEEPSEEK_API_KEY"] = *config.api_key;
+  }
+  runtime::HarnessConfig client_config;
+  client_config.dsh_bin = config.dsh_bin;
+  client_config.profile = config.profile;
+  client_config.patches = config.patches;
+  client_config.dsh_home = config.dsh_home;
+  client_config.cwd = runtime_cwd;
+  client_config.env = std::move(env);
+  client_config.initialize_timeout_seconds =
+      config.initialize_timeout_seconds;
+  client_config.request_timeout_seconds =
+      config.request_timeout_seconds;
+  client_config.shutdown_timeout_seconds =
+      config.shutdown_timeout_seconds;
+  client_config.on_user_question = config.on_user_question;
+  client = std::make_unique<runtime::HarnessClient>(
+      std::move(client_config), std::move(launch_args));
+}
+
+AgentHarnessState::~AgentHarnessState() { close(); }
+
+void AgentHarnessState::start() {
+  std::lock_guard<std::mutex> lock(mutex);
+  if (initialized) return;
+  std::optional<std::string> provider = config.provider;
+  std::optional<std::string> model = config.model;
+  std::optional<runtime::SavedRoute> saved;
+  if (!provider.has_value() || !model.has_value()) {
+    saved = client->saved_route();
+  }
+  if (!provider.has_value()) {
+    provider = saved.has_value()
+                   ? saved->provider
+                   : std::string(AgentHarness::DEFAULT_PROVIDER);
+  }
+  if (!model.has_value()) {
+    model = saved.has_value() && saved->provider == *provider
+                ? saved->model
+                : std::string(AgentHarness::DEFAULT_MODEL);
+  }
+  if (trim_whitespace(*provider).empty()) {
+    throw std::invalid_argument(
+        "AgentHarness config requires a non-empty provider");
+  }
+  if (trim_whitespace(*model).empty()) {
+    throw std::invalid_argument(
+        "AgentHarness config requires a non-empty model");
+  }
+  client->start();
+  runtime::InitializeOptions options;
+  options.cwd = cwd;
+  options.provider = *provider;
+  options.model = *model;
+  options.reasoning_effort = config.reasoning_effort;
+  options.max_tokens = config.max_tokens;
+  options.approval_requests = config.approval_requests;
+  (void)client->initialize(options);
+  initialized = true;
+}
+
+void AgentHarnessState::close() noexcept {
+  try {
+    std::lock_guard<std::mutex> lock(mutex);
+    if (client != nullptr) client->close();
+    initialized = false;
+  } catch (...) {
+  }
+}
+
+}  // namespace detail
+
 // ---------------------------------------------------------------------------
 // Session
 // ---------------------------------------------------------------------------
 
-Session::Session(AgentHarness* harness, std::string session_id)
-    : harness_(harness), id_(std::move(session_id)) {}
+Session::Session(std::shared_ptr<AgentHarness> harness, std::string session_id)
+    : harness_(std::move(harness)), id_(std::move(session_id)) {}
 
 AgentHarness& Session::harness() noexcept { return *harness_; }
 
@@ -200,90 +308,30 @@ RunResult Session::run(
 AgentHarness::AgentHarness(
     AgentHarnessConfig config,
     std::optional<std::vector<std::string>> launch_args)
-    : config_(std::move(config)) {
-  const std::string configured_cwd =
-      config_.cwd.has_value() && !config_.cwd->empty()
-          ? *config_.cwd
-          : std::filesystem::current_path().string();
-  cwd_ = resolve_path(configured_cwd);
-  const std::string runtime_cwd =
-      config_.runtime_cwd.has_value()
-          ? resolve_path(*config_.runtime_cwd)
-          : cwd_;
-  auto env = config_.env;
-  if (config_.base_url.has_value()) {
-    env["DEEPSEEK_BASE_URL"] = *config_.base_url;
-  }
-  if (config_.api_key.has_value()) {
-    env["DEEPSEEK_API_KEY"] = *config_.api_key;
-  }
-  runtime::HarnessConfig client_config;
-  client_config.dsh_bin = config_.dsh_bin;
-  client_config.profile = config_.profile;
-  client_config.patches = config_.patches;
-  client_config.dsh_home = config_.dsh_home;
-  client_config.cwd = runtime_cwd;
-  client_config.env = std::move(env);
-  client_config.initialize_timeout_seconds =
-      config_.initialize_timeout_seconds;
-  client_config.request_timeout_seconds =
-      config_.request_timeout_seconds;
-  client_config.shutdown_timeout_seconds =
-      config_.shutdown_timeout_seconds;
-  client_config.on_user_question = config_.on_user_question;
-  client_ = std::make_unique<runtime::HarnessClient>(
-      std::move(client_config), std::move(launch_args));
+    : state_(std::make_shared<detail::AgentHarnessState>(
+          std::move(config), std::move(launch_args))) {}
+
+AgentHarness::AgentHarness(
+    std::shared_ptr<detail::AgentHarnessState> state)
+    : state_(std::move(state)) {}
+
+AgentHarness::~AgentHarness() = default;
+
+const AgentHarnessConfig& AgentHarness::config() const noexcept {
+  return state_->config;
 }
 
-AgentHarness::~AgentHarness() { close(); }
-
-void AgentHarness::start() {
-  std::lock_guard<std::mutex> lock(mutex_);
-  if (initialized_) return;
-  std::optional<std::string> provider = config_.provider;
-  std::optional<std::string> model = config_.model;
-  std::optional<runtime::SavedRoute> saved;
-  if (!provider.has_value() || !model.has_value()) {
-    saved = client_->saved_route();
-  }
-  if (!provider.has_value()) {
-    provider = saved.has_value()
-                   ? saved->provider
-                   : std::string(AgentHarness::DEFAULT_PROVIDER);
-  }
-  if (!model.has_value()) {
-    model = saved.has_value() && saved->provider == *provider
-                ? saved->model
-                : std::string(AgentHarness::DEFAULT_MODEL);
-  }
-  if (trim_whitespace(*provider).empty()) {
-    throw std::invalid_argument(
-        "AgentHarness config requires a non-empty provider");
-  }
-  if (trim_whitespace(*model).empty()) {
-    throw std::invalid_argument(
-        "AgentHarness config requires a non-empty model");
-  }
-  client_->start();
-  runtime::InitializeOptions options;
-  options.cwd = cwd_;
-  options.provider = *provider;
-  options.model = *model;
-  options.reasoning_effort = config_.reasoning_effort;
-  options.max_tokens = config_.max_tokens;
-  options.approval_requests = config_.approval_requests;
-  (void)client_->initialize(options);
-  initialized_ = true;
+runtime::HarnessClient& AgentHarness::client() noexcept {
+  return *state_->client;
 }
 
-void AgentHarness::close() noexcept {
-  try {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (client_ != nullptr) client_->close();
-    initialized_ = false;
-  } catch (...) {
-  }
+const runtime::HarnessClient& AgentHarness::client() const noexcept {
+  return *state_->client;
 }
+
+void AgentHarness::start() { state_->start(); }
+
+void AgentHarness::close() noexcept { state_->close(); }
 
 Session AgentHarness::start_session(std::optional<std::string> session_id) {
   start();
@@ -293,15 +341,17 @@ Session AgentHarness::start_session(std::optional<std::string> session_id) {
   } else {
     id = "session-" + random_hex32();
   }
-  return Session(this, std::move(id));
+  auto handle = std::shared_ptr<AgentHarness>(new AgentHarness(state_));
+  return Session(std::move(handle), std::move(id));
 }
 
 Session AgentHarness::resume_session(
     const std::string& session_id,
     std::optional<ResumeSessionOptions> options) {
   start();
-  client_->resume_session(session_id, std::move(options));
-  return Session(this, session_id);
+  state_->client->resume_session(session_id, std::move(options));
+  auto handle = std::shared_ptr<AgentHarness>(new AgentHarness(state_));
+  return Session(std::move(handle), session_id);
 }
 
 RunResult AgentHarness::run(

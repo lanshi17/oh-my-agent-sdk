@@ -42,12 +42,16 @@ void check_file(const fs::path& path, const fs::path& root,
   const bool domain = layer == "domain";
   const bool runtime = layer == "runtime";
   const bool service = layer == "service";
+  const bool experimental =
+      fs::relative(path, root).generic_string().find("domain/experimental") !=
+      std::string::npos;
   std::string line;
   std::size_t line_number = 0;
   while (std::getline(input, line)) {
     ++line_number;
     if (line.find("#include") == std::string::npos) continue;
-    if (line.find("oh_my_agent_sdk/domain/experimental") !=
+    if (!experimental &&
+        line.find("oh_my_agent_sdk/domain/experimental") !=
         std::string::npos) {
       fail(path, "stable layer includes experimental at line " +
                      std::to_string(line_number));
@@ -72,7 +76,6 @@ void check_file(const fs::path& path, const fs::path& root,
                      std::to_string(line_number));
     }
     (void)service;
-    (void)root;
   }
 }
 

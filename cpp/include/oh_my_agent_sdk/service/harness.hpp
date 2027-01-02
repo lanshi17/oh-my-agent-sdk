@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <map>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -22,6 +21,10 @@ using domain::ResumeSessionOptions;
 using domain::RunResult;
 using runtime::NotificationCallback;
 using runtime::UserQuestionHandler;
+
+namespace detail {
+struct AgentHarnessState;
+}
 
 /// Configuration for launching a local dsh-compatible SDK runtime.
 struct AgentHarnessConfig {
@@ -53,6 +56,7 @@ struct RunOptions {
 };
 
 class AgentHarness;
+class Session;
 
 /// One Session handle bound to an AgentHarness.
 class Session {
@@ -74,9 +78,9 @@ class Session {
 
  private:
   friend class AgentHarness;
-  Session(AgentHarness* harness, std::string session_id);
+  Session(std::shared_ptr<AgentHarness> harness, std::string session_id);
 
-  AgentHarness* harness_;
+  std::shared_ptr<AgentHarness> harness_;
   std::string id_;
 };
 
@@ -96,13 +100,9 @@ class AgentHarness {
   AgentHarness(AgentHarness&&) = delete;
   AgentHarness& operator=(AgentHarness&&) = delete;
 
-  [[nodiscard]] const AgentHarnessConfig& config() const noexcept {
-    return config_;
-  }
-  [[nodiscard]] runtime::HarnessClient& client() noexcept { return *client_; }
-  [[nodiscard]] const runtime::HarnessClient& client() const noexcept {
-    return *client_;
-  }
+  [[nodiscard]] const AgentHarnessConfig& config() const noexcept;
+  [[nodiscard]] runtime::HarnessClient& client() noexcept;
+  [[nodiscard]] const runtime::HarnessClient& client() const noexcept;
 
   /// Start the runtime lazily and initialize it. Idempotent while initialized.
   void start();
@@ -123,11 +123,11 @@ class AgentHarness {
       const RunOptions& options = {});
 
  private:
-  AgentHarnessConfig config_;
-  std::string cwd_;
-  std::unique_ptr<runtime::HarnessClient> client_;
-  bool initialized_ = false;
-  std::mutex mutex_;
+  friend class Session;
+  explicit AgentHarness(
+      std::shared_ptr<detail::AgentHarnessState> state);
+
+  std::shared_ptr<detail::AgentHarnessState> state_;
 };
 
 }  // namespace oh_my_agent_sdk::service
