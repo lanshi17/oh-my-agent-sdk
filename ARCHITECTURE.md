@@ -1,158 +1,120 @@
-# Architecture
+# Multi-language SDK Architecture Standard
 
-`oh-my-agent-sdk` is a multi-language SDK repository. Each language package
-separates stable protocol/run semantics from runtime transport and high-level
-orchestration. Dependencies point inward only:
-
-```text
-service/ (orchestration) ──▶ interface/runtime (transport) ──▶ domain/ (contract + semantics)
-```
-
-Opt-in experimental feature modules live under `domain/experimental/`, inherit
-the domain dependency and purity rules, and are never imported by stable
-layers.
-
-Language packages live as sibling directories:
+`oh-my-agent-sdk` implements the **C++ Core + Stable C ABI + Language Bindings**
+architecture. The domain logic is implemented once in C++; Python and Java are
+adapters that speak only to the stable C ABI.
 
 ```text
-python/                  Python SDK (module `oh_my_agent_sdk`)
-  src/oh_my_agent_sdk/
-    domain/              models.py, errors.py, runs.py
-      experimental/      opt-in experimental domain feature modules
-    interface/           client.py
-    service/             harness.py
-    __init__.py          composition root
-    api.py client.py models.py errors.py   thin compatibility facades
-  tests/test_architecture.py
-  runtime-bin/           `oh-my-agent-sdk-runtime-bin` platform wheel
-                         (module `oh_my_agent_sdk_runtime`, pinned Node + pruned DSH/dsh-pi closure)
-  scripts/smoke_runtime.py
-                         clean-venv installed-wheel end-to-end smoke
-java/                    Java SDK (Maven `io.github.lanshi17:oh-my-agent-sdk`)
-  src/main/java/io/github/lanshi17/ohmyagent/sdk/
-    domain/
-      models/            wire models and strict validation
-      errors/            exception vocabulary
-      runs/              RunResult, RunActivity, RunProjection
-      experimental/      opt-in experimental domain feature modules
-    runtime/             runtime interface: HarnessClient, HarnessConfig, subscriptions
-    service/             AgentHarness, AgentHarnessConfig, Session
-  src/test/java/.../architecture/ArchitectureTest.java
-cpp/                     C++ SDK (C++23, CMake static libraries `oh_my_agent_sdk_domain`,
-                         `oh_my_agent_sdk_runtime`, `oh_my_agent_sdk_service`)
-  include/oh_my_agent_sdk/domain/
-    errors.hpp           error vocabulary
-    models.hpp           wire models and strict validation
-    runs.hpp             RunResult, RunActivity, final_response, finish_reason
-    experimental/        reserved opt-in experimental namespace
-  include/oh_my_agent_sdk/runtime/
-    client.hpp           HarnessClient, HarnessConfig, NotificationSubscription,
-                         CancellationToken, SavedRoute, QueryResponse
-  include/oh_my_agent_sdk/service/
-    harness.hpp          AgentHarness, AgentHarnessConfig, Session, RunOptions
-  src/domain/            models.cpp, runs.cpp
-  src/runtime/           client.cpp (POSIX stdio transport and JSON-RPC client)
-  src/service/           harness.cpp (startup policy, Session run loops)
-  src/port.cpp           cpp-anything port of the domain/runs projection
-  tests/
-    domain_tests.cpp     domain behavior tests
-    sdk_tests.cpp        runtime/service behavior tests
-    architecture_tests.cpp
-                         layer purity/import gate
+Application / user code
+        │
+        ├── Python SDK (bindings/python) ── pybind11 ──┐
+        ├── Java SDK   (bindings/java)   ── JNI ───────┤
+        └── any FFI consumer ──────────── C ABI ───────┤
+                                                       ▼
+                                         interfaces/c/ (stable C ABI)
+                                                       │
+                                                       ▼
+                                            core/ (C++23 core)
+                                   domain · runtime client · service orchestration
+                                                       │
+                                                       ▼
+                                         runtime/ (C++23 transport/platform)
 ```
 
-The Python `interface/` layer is named `runtime/` in Java because `interface` is
-a reserved Java keyword. It owns the same responsibilities and obeys the same
-dependency direction.
+## Three independently evolving concepts
 
-The `cpp/` package implements the full `domain` → `runtime` → `service` stack
-under the same dependency direction. Its runtime launches a POSIX stdio
-subprocess via an explicit `dsh_bin` or `dsh-pi` on `PATH`; the Python bundled
-platform-wheel resolver is not part of the C++ package.
+| Concept | Location | Owns | Must not contain |
+| --- | --- | --- | --- |
+| **Domain** | `core/include/oh_my_agent_sdk/domain/`, `core/src/domain/` | Wire models and validation, error vocabulary, run-event projection and activity state (`RunResult`, `RunActivity`, `final_response`, `finish_reason`) | Subprocesses, filesystem/network I/O, threads, logging, orchestration loops |
+| **Interface / Runtime** | `core/include/oh_my_agent_sdk/runtime/`, `runtime/` | Launcher resolution (`dsh_bin`/runtime command/`PATH`), child-process lifecycle, stdio framing, JSON-RPC request/response pairing, notification subscriptions, session-tree routing, user-question callbacks, request timeouts | Service startup policy, Session `run()` lifecycle decisions, event-to-result business rules |
+| **Service** | `core/include/oh_my_agent_sdk/service/`, `core/src/service/` | Lazy startup, saved-route selection, `AgentHarness`/`Session` lifecycle, prompt/command run loops and activity collection | Raw stdio framing, JSON-RPC decoding, process teardown primitives |
+| **C ABI** | `interfaces/c/include/oh_my_agent_sdk/c_api.h`, `interfaces/c/src/api.cpp` | Opaque handles, UTF-8 JSON payloads, explicit error codes, memory ownership, callbacks, ABI version; translates C++ exceptions to C error codes | C++ types across the boundary, leaking exceptions, language-specific policy |
+| **Language bindings** | `bindings/python/`, `bindings/java/` | Language-facing API, JSON marshalling, exception mapping, cancellation objects, idiomatic wrappers | Domain algorithms, JSON-RPC framing, process ownership, run projection, routing, duplicated lifecycle rules |
 
-## Directory responsibilities
+Dependency direction is strictly inward: `domain` ← `runtime` ← `service` ←
+`interfaces/c` ← `bindings/*`. `domain` never imports runtime/service headers;
+`runtime` never imports service; stable layers never import experimental
+modules.
 
-| Layer | Python | Java | Owns | Must not contain |
-| --- | --- | --- | --- | --- |
-| `domain/` | `python/src/oh_my_agent_sdk/domain/` | `java/.../sdk/domain/` | Wire models and validation (`models`), error vocabulary (`errors`), run-event projection and activity state (`runs`) | Subprocesses, threads, sockets, filesystem I/O, logging, orchestration loops |
-| interface / runtime | `python/src/oh_my_agent_sdk/interface/client.py` | `java/.../sdk/runtime/HarnessClient.java`, `HarnessConfig.java`, `NotificationSubscription.java`, `UserQuestionHandler.java`, `QueryResponse.java` | Launcher/command resolution (explicit `dsh_bin` → bundled runtime → `PATH`), child process lifecycle, stdio framing, request/response pairing, notification subscriptions, typed protocol methods | High-level `run()` / `Session` lifecycle decisions, event-to-result business rules |
-| `service/` | `python/src/oh_my_agent_sdk/service/harness.py` | `java/.../sdk/service/AgentHarness.java`, `AgentHarnessConfig.java`, `Session.java` | Startup policy, saved-route resolution, `AgentHarness` and `Session` lifecycle, command/prompt activity loops | Raw stdio framing, JSON-RPC decoding, process teardown primitives |
-| `domain/experimental/` | `python/src/oh_my_agent_sdk/domain/experimental/` | `java/.../sdk/domain/experimental/` | Opt-in experimental domain feature modules outside the stable contract | Changes to stable protocol/run semantics; I/O; imports of `domain.experimental` from stable layers |
-| composition | `python/src/oh_my_agent_sdk/__init__.py` and facades `api.py`, `client.py`, `models.py`, `errors.py` | Java callers import the public classes from `domain`, `runtime` and `service` directly | Public import surface and compatibility re-exports | Layer implementations in facades |
+## Stable C ABI rules
 
-## Enforced rules
+- C++ exceptions never cross the boundary. Every fallible call returns an
+  `oms_error_code` (`0 == OMS_OK`) and may fill `oms_error` with
+  `code`, `jsonrpc_code`, UTF-8 `message` and optional JSON `data_json`.
+- Handles are opaque (`oms_client`, `oms_harness`, `oms_session`,
+  `oms_subscription`) and destroyed exactly once. Borrowed client handles from
+  `oms_harness_client` keep the harness alive until destroyed.
+- Inputs and structured results are UTF-8 JSON text. Output strings are
+  allocated by the library and freed with `oms_string_free`; `oms_error` fields
+  are freed with `oms_error_free`.
+- Callbacks return `0` on success. On failure they set `*error_message` with
+  `oms_alloc_string()` and return non-zero. Callback errors map to
+  `OMS_ERROR_CALLBACK` so bindings can re-raise the original host exception.
+- Cancellation is cooperative through `oms_cancellation_*` handles; user-question
+  handlers run on native threads and must not block the runtime reader.
+- ABI version is advertised by `oms_abi_version()` (currently `1`). Incompatible
+  changes increment it; additive changes keep it and remain source compatible.
 
-Python — `python/tests/test_architecture.py`:
+### Error vocabulary mapping
 
-- `domain` imports only `domain` and side-effect-free libraries; I/O modules are rejected.
-- `interface` imports only `domain` and `interface`; it never imports the orchestration service.
-- `service` imports `domain`, `interface` and `service`; it never reaches back into runtime internals beyond the interface API.
-- `domain/experimental` follows the `domain` rules (domain-only imports, no I/O); stable layers never import `domain.experimental`.
-- Top-level modules are composition or compatibility facades only and contain no classes or functions.
+| C ABI code | Python | Java |
+| --- | --- | --- |
+| `OMS_ERROR_HARNESS` | `HarnessError` | `HarnessException` |
+| `OMS_ERROR_TRANSPORT_CLOSED` | `TransportClosedError` | `TransportClosedException` |
+| `OMS_ERROR_VALIDATION` | pydantic `ValidationError` | `ValidationException` |
+| `OMS_ERROR_TIMEOUT` | `TimeoutError` | `HarnessTimeoutException` |
+| `OMS_ERROR_PROTOCOL` | `SdkProtocolError` | `SdkProtocolException` |
+| `OMS_ERROR_JSON_RPC` | `JsonRpcError` | `JsonRpcException` |
+| `OMS_ERROR_ARGUMENT` | `ValueError` | `IllegalArgumentException` |
+| `OMS_ERROR_NOT_FOUND` | `FileNotFoundError` | `HarnessException` (missing runtime) |
+| `OMS_ERROR_CALLBACK` | original Python callback exception | original Java callback throwable |
 
-Java — `java/src/test/java/.../architecture/ArchitectureTest.java`:
+## Build, packaging and release
 
-- package declarations match their layer directory and source trees contain only `domain`, `runtime` and `service` packages
-- `domain` imports only `domain` packages and pure data libraries, never `java.io`, `java.nio.file`, `java.net`, concurrency, logging or process APIs
-- `runtime` imports only `domain` and `runtime`, never `service`
-- `service` imports `domain`, `runtime` and `service`; it never reaches into runtime internals outside the public runtime API
-- `domain/experimental` follows the `domain` rules (domain-only imports, no I/O); stable layers never import `domain.experimental`
+- CMake builds `core`, `runtime`, `interfaces/c`, tests, benchmarks, and
+  optionally the Python extension or Java JNI library.
+- `bindings/python` uses pybind11 + scikit-build-core + cibuildwheel. Wheels are
+  Python-ABI and platform specific (extension module in
+  `oh_my_agent_sdk/_native/`). The pinned dsh-pi runtime is distributed
+  separately as per-platform `oh-my-agent-sdk-runtime-bin` wheels.
+- `bindings/java` uses Maven; the JNI native library is built by CMake during
+  Maven's `generate-resources` phase and loaded from `java.library.path` /
+  `oh.my.agent.sdk.native.dir` / jar resource. Native distribution follows the
+  same platform-tagged resource convention for platform-specific artifacts.
+- Versions are tracked at three levels: **Core version** (domain semantics),
+  **ABI version** (only increments on incompatible C ABI changes), and **SDK
+  version** (language package patch releases can move independently without
+  changing the core implementation).
 
-C++ — `cpp/tests/architecture_tests.cpp`:
+## Versioning policy
 
-- `domain` sources include only standard-library headers and `domain` headers; I/O, process, concurrency and logging headers are rejected
-- `domain` never includes `runtime/`, `service/` or `domain/experimental`
-- `runtime` may use process, filesystem and concurrency facilities, includes `domain` and `runtime`, and never includes `service` or `domain/experimental`
-- `service` includes `domain`, `runtime` and `service`, and never includes `domain/experimental`
-- `domain/experimental` follows the `domain` rules (domain-only imports, no I/O); stable layers never include `domain/experimental`
+The Python package and runtime-bin package share the SDK version; Java follows
+the same release tag. C ABI compatibility is governed by `OMS_ABI_VERSION`.
+Language packages may release documentation or API-only fixes independently as
+long as they link an ABI-compatible native core.
+
+## Enforced gates
+
+- C++ (`tests/core/architecture_tests.cpp`): domain purity/I/O-free includes;
+  runtime never includes service; service never includes experimental; stable
+  layers never include `domain/experimental`.
+- C ABI (`tests/abi/c_api_tests.cpp`): error mapping, ownership, handle
+  lifecycle, timeout and argument validation on the boundary.
+- Integration (`tests/integration/`): Python, Java and C++ tests all drive the
+  same deterministic fixture runtime and compare against `expected_run.json`.
+- Python (`bindings/python/tests/test_architecture.py`): only `_native/_core.cpp`
+  touches C ABI entry points; Python adapter modules contain no transport,
+  threading, subprocess or routing logic; experimental namespace is not imported
+  by stable modules.
+- Java (`bindings/java/.../architecture/ArchitectureTest.java`): package
+  declarations match layers; domain stays pure; internal JNI bridges are only
+  used from runtime/service adapters; no duplicated run activity/projection
+  classes remain.
 
 ## Experimental features
 
-Each language package reserves a `domain/experimental/` namespace for new
-opt-in feature modules: `oh_my_agent_sdk.domain.experimental` in Python,
-`io.github.lanshi17.ohmyagent.sdk.domain.experimental` in Java and
-`oh_my_agent_sdk::domain::experimental` in C++. These modules are not part of
-the stable cross-language contract, follow the domain layer rules (domain-only
-dependencies, no I/O), and must not be imported by stable layers; experimental
-APIs may change or be removed without notice. A feature is promoted into
-`domain/`, `interface/`/`runtime/` or `service/` only after its semantics
-stabilize.
-
-## Multi-language SDK boundary
-
-The domain vocabulary and run-result semantics are the stable contract:
-
-- Wire shapes, error vocabulary, and event-to-`RunResult` projection keep the
-  same meaning and behavior across languages (`domain/` requires no rewrite for
-  new language SDKs).
-- Every language SDK has its own `domain` mirror of that contract, its own
-  runtime interface adapter over the same newline-delimited JSON-RPC stdio
-  protocol, and its own orchestration service over that adapter. Transport
-  mechanics and concurrency primitives may differ by language; domain semantics
-  must not.
-- Language implementations live as sibling packages/directories and depend on
-  the domain contract without changing it. They never add language-specific
-  branches to the runtime domain.
-- The Python domain layer is intentionally thin and pure so other languages can
-  mirror its semantics directly or generate their types from the shared wire
-  contract. The Java domain is a direct semantic mirror: same models, strict
-  validation, exception vocabulary and run projection.
-- Error names map by language convention: Python `HarnessError` /
-  `TransportClosedError` / `SdkProtocolError` / `JsonRpcError` correspond to
-  Java `HarnessException` / `TransportClosedException` / `SdkProtocolException` /
-  `JsonRpcException`. Java adds `ValidationException` for strict domain input
-  validation and `HarnessTimeoutException` for request and notification wait
-  deadlines.
-
-### Adding another language
-
-1. Add a sibling directory (for example `typescript/`) with its own package
-   metadata.
-2. Mirror the domain wire models, error vocabulary and run projection behavior
-   from the existing domain layer; do not change existing domain files or add
-   language branches to them.
-3. Implement the runtime interface over the same stdio JSON-RPC protocol and
-   the orchestration service over that interface.
-4. Add an architecture/import gate equivalent to the existing Python and Java
-   tests, plus behavior tests for protocol routing, run projection and Session
-   isolation.
+`core/include/oh_my_agent_sdk/domain/experimental/`,
+`bindings/python/.../domain/experimental/` and
+`bindings/java/.../domain/experimental/` reserve opt-in namespaces outside the
+stable contract. Stable layers never import them; experimental APIs may change
+or be removed without notice.

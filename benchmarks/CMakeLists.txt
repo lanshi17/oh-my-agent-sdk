@@ -1,0 +1,4 @@
+add_executable(oh_my_agent_sdk_core_benchmark core_benchmark.cpp)
+target_compile_features(oh_my_agent_sdk_core_benchmark PRIVATE cxx_std_23)
+target_link_libraries(oh_my_agent_sdk_core_benchmark PRIVATE oh_my_agent_sdk_c)
+oh_my_agent_sdk_enable_warnings(oh_my_agent_sdk_core_benchmark)
