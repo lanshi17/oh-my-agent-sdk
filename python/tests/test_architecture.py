@@ -77,12 +77,43 @@ def _imports(relative_path: Path) -> tuple[set[str], set[str]]:
     return internal, external
 
 
+def _referenced_modules(relative_path: Path) -> set[str]:
+    """Return dotted internal module paths referenced by a module."""
+    tree = ast.parse((PACKAGE / relative_path).read_text(encoding="utf-8"))
+    referenced: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.startswith(PACKAGE_NAME + "."):
+                    referenced.add(alias.name[len(PACKAGE_NAME) + 1:])
+        elif isinstance(node, ast.ImportFrom):
+            if node.level > 0:
+                package_parts = list(relative_path.parent.parts)
+                ascend = node.level - 1
+                base = package_parts[: len(package_parts) - ascend]
+                module = node.module or ""
+                parts = [*base, *([part for part in module.split(".") if part])]
+            elif node.module and node.module.startswith(PACKAGE_NAME + "."):
+                parts = node.module[len(PACKAGE_NAME) + 1:].split(".")
+            else:
+                continue
+            if not parts:
+                continue
+            base_module = ".".join(parts)
+            referenced.add(base_module)
+            for alias in node.names:
+                if alias.name != "*":
+                    referenced.add(f"{base_module}.{alias.name}")
+    return referenced
+
+
 def test_layers_exist_with_expected_entry_modules() -> None:
     expected = {
         "domain/__init__.py",
         "domain/models.py",
         "domain/errors.py",
         "domain/runs.py",
+        "domain/experimental/__init__.py",
         "interface/__init__.py",
         "interface/client.py",
         "service/__init__.py",
@@ -99,6 +130,7 @@ def test_layers_exist_with_expected_entry_modules() -> None:
         ("domain/models.py", "domain"),
         ("domain/errors.py", "domain"),
         ("domain/runs.py", "domain"),
+        ("domain/experimental/__init__.py", "domain"),
         ("interface/client.py", "interface"),
         ("service/harness.py", "service"),
     ],
@@ -124,7 +156,7 @@ def test_legacy_facades_are_thin_compatibility_exports(relative_path: str) -> No
 
 
 def test_domain_layer_stays_pure_and_io_free() -> None:
-    domain_modules = sorted((PACKAGE / "domain").glob("*.py"))
+    domain_modules = sorted((PACKAGE / "domain").rglob("*.py"))
     assert domain_modules, "domain layer is empty"
     violations: list[str] = []
     for path in domain_modules:
@@ -134,6 +166,22 @@ def test_domain_layer_stays_pure_and_io_free() -> None:
         if banned:
             violations.append(f"{relative}: {sorted(banned)}")
     assert violations == [], f"domain layer imports I/O modules: {violations}"
+
+
+def test_stable_layers_never_import_experimental() -> None:
+    violations: list[str] = []
+    for layer in LAYERS:
+        for path in sorted((PACKAGE / layer).rglob("*.py")):
+            relative = path.relative_to(PACKAGE)
+            if relative.parts[1] == "experimental":
+                continue
+            experimental = {
+                module for module in _referenced_modules(relative)
+                if module == "domain.experimental" or module.startswith("domain.experimental.")
+            }
+            if experimental:
+                violations.append(str(relative))
+    assert violations == [], f"stable layers import experimental modules: {violations}"
 
 
 def test_root_package_exposes_layered_modules_only_through_facade() -> None:

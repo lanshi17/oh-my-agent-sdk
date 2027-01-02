@@ -12,7 +12,7 @@ The runtime stays responsible for the agent loop, tools, sessions, credentials a
 | Java | [`java/`](java/README.md) | Maven `io.github.lanshi17:oh-my-agent-sdk` | Java 21+, Jackson Databind; install a compatible runtime separately |
 | C++ | [`cpp/`](cpp/README.md) | CMake static libraries `oh_my_agent_sdk_domain`, `oh_my_agent_sdk_runtime`, `oh_my_agent_sdk_service` | C++23 compiler (GCC 13+), CMake 3.28+, POSIX runtime; explicit `dsh_bin` or `dsh-pi` on `PATH` |
 
-The implementations are layered as `domain` → runtime interface (`interface/` in Python, `runtime/` in Java and C++ because `interface` is a Java keyword) → orchestration `service`. See [ARCHITECTURE.md](ARCHITECTURE.md) for directory responsibilities, enforced dependency rules and the contract new language SDKs implement.
+The implementations are layered as `domain` → runtime interface (`interface/` in Python, `runtime/` in Java and C++ because `interface` is a Java keyword) → orchestration `service`. Each package also reserves `domain/experimental/` for opt-in feature modules outside the stable contract. See [ARCHITECTURE.md](ARCHITECTURE.md) for directory responsibilities, enforced dependency rules and the contract new language SDKs implement.
 
 ## Runtime installation
 

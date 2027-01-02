@@ -10,7 +10,7 @@ The package splits stable domain semantics from the runtime interface and the
 orchestration service:
 
 ```text
-service/ (AgentHarness, Session) -> interface/ (HarnessClient, stdio JSON-RPC) -> domain/ (models, errors, run projection)
+service/ (AgentHarness, Session) -> interface/ (HarnessClient, stdio JSON-RPC) -> domain/ (models, errors, run projection, experimental)
 ```
 
 See [ARCHITECTURE.md](https://github.com/lanshi17/oh-my-agent-sdk/blob/master/ARCHITECTURE.md)
@@ -18,6 +18,11 @@ for directory responsibilities, enforced dependency rules and the contract
 language SDKs implement. The repository also ships the sibling Java SDK under
 [`java/`](https://github.com/lanshi17/oh-my-agent-sdk/tree/master/java). `pytest`
 runs the architecture gate in `tests/test_architecture.py`.
+
+Experimental feature modules live under `oh_my_agent_sdk.domain.experimental`.
+They follow the domain rules (domain-only dependencies, no I/O), are never
+imported by stable layers, and are outside the stable contract; experimental
+APIs may change or be removed without notice.
 
 ## Install
 

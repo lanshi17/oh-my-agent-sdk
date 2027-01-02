@@ -8,12 +8,17 @@ orchestration. Dependencies point inward only:
 service/ (orchestration) ──▶ interface/runtime (transport) ──▶ domain/ (contract + semantics)
 ```
 
+Opt-in experimental feature modules live under `domain/experimental/`, inherit
+the domain dependency and purity rules, and are never imported by stable
+layers.
+
 Language packages live as sibling directories:
 
 ```text
 python/                  Python SDK (module `oh_my_agent_sdk`)
   src/oh_my_agent_sdk/
     domain/              models.py, errors.py, runs.py
+      experimental/      opt-in experimental domain feature modules
     interface/           client.py
     service/             harness.py
     __init__.py          composition root
@@ -29,6 +34,7 @@ java/                    Java SDK (Maven `io.github.lanshi17:oh-my-agent-sdk`)
       models/            wire models and strict validation
       errors/            exception vocabulary
       runs/              RunResult, RunActivity, RunProjection
+      experimental/      opt-in experimental domain feature modules
     runtime/             runtime interface: HarnessClient, HarnessConfig, subscriptions
     service/             AgentHarness, AgentHarnessConfig, Session
   src/test/java/.../architecture/ArchitectureTest.java
@@ -71,6 +77,7 @@ platform-wheel resolver is not part of the C++ package.
 | `domain/` | `python/src/oh_my_agent_sdk/domain/` | `java/.../sdk/domain/` | Wire models and validation (`models`), error vocabulary (`errors`), run-event projection and activity state (`runs`) | Subprocesses, threads, sockets, filesystem I/O, logging, orchestration loops |
 | interface / runtime | `python/src/oh_my_agent_sdk/interface/client.py` | `java/.../sdk/runtime/HarnessClient.java`, `HarnessConfig.java`, `NotificationSubscription.java`, `UserQuestionHandler.java`, `QueryResponse.java` | Launcher/command resolution (explicit `dsh_bin` → bundled runtime → `PATH`), child process lifecycle, stdio framing, request/response pairing, notification subscriptions, typed protocol methods | High-level `run()` / `Session` lifecycle decisions, event-to-result business rules |
 | `service/` | `python/src/oh_my_agent_sdk/service/harness.py` | `java/.../sdk/service/AgentHarness.java`, `AgentHarnessConfig.java`, `Session.java` | Startup policy, saved-route resolution, `AgentHarness` and `Session` lifecycle, command/prompt activity loops | Raw stdio framing, JSON-RPC decoding, process teardown primitives |
+| `domain/experimental/` | `python/src/oh_my_agent_sdk/domain/experimental/` | `java/.../sdk/domain/experimental/` | Opt-in experimental domain feature modules outside the stable contract | Changes to stable protocol/run semantics; I/O; imports of `domain.experimental` from stable layers |
 | composition | `python/src/oh_my_agent_sdk/__init__.py` and facades `api.py`, `client.py`, `models.py`, `errors.py` | Java callers import the public classes from `domain`, `runtime` and `service` directly | Public import surface and compatibility re-exports | Layer implementations in facades |
 
 ## Enforced rules
@@ -80,6 +87,7 @@ Python — `python/tests/test_architecture.py`:
 - `domain` imports only `domain` and side-effect-free libraries; I/O modules are rejected.
 - `interface` imports only `domain` and `interface`; it never imports the orchestration service.
 - `service` imports `domain`, `interface` and `service`; it never reaches back into runtime internals beyond the interface API.
+- `domain/experimental` follows the `domain` rules (domain-only imports, no I/O); stable layers never import `domain.experimental`.
 - Top-level modules are composition or compatibility facades only and contain no classes or functions.
 
 Java — `java/src/test/java/.../architecture/ArchitectureTest.java`:
@@ -88,6 +96,7 @@ Java — `java/src/test/java/.../architecture/ArchitectureTest.java`:
 - `domain` imports only `domain` packages and pure data libraries, never `java.io`, `java.nio.file`, `java.net`, concurrency, logging or process APIs
 - `runtime` imports only `domain` and `runtime`, never `service`
 - `service` imports `domain`, `runtime` and `service`; it never reaches into runtime internals outside the public runtime API
+- `domain/experimental` follows the `domain` rules (domain-only imports, no I/O); stable layers never import `domain.experimental`
 
 C++ — `cpp/tests/architecture_tests.cpp`:
 
@@ -96,6 +105,18 @@ C++ — `cpp/tests/architecture_tests.cpp`:
 - `runtime` may use process, filesystem and concurrency facilities, includes `domain` and `runtime`, and never includes `service` or `domain/experimental`
 - `service` includes `domain`, `runtime` and `service`, and never includes `domain/experimental`
 - `domain/experimental` follows the `domain` rules (domain-only imports, no I/O); stable layers never include `domain/experimental`
+
+## Experimental features
+
+Each language package reserves a `domain/experimental/` namespace for new
+opt-in feature modules: `oh_my_agent_sdk.domain.experimental` in Python,
+`io.github.lanshi17.ohmyagent.sdk.domain.experimental` in Java and
+`oh_my_agent_sdk::domain::experimental` in C++. These modules are not part of
+the stable cross-language contract, follow the domain layer rules (domain-only
+dependencies, no I/O), and must not be imported by stable layers; experimental
+APIs may change or be removed without notice. A feature is promoted into
+`domain/`, `interface/`/`runtime/` or `service/` only after its semantics
+stabilize.
 
 ## Multi-language SDK boundary
 
