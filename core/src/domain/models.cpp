@@ -1,5 +1,5 @@
 // Strict JSON validation for the domain wire models.
-#include "oh_my_agent_sdk/domain/models.hpp"
+module;
 
 #include <cstdint>
 #include <optional>
@@ -8,6 +8,12 @@
 #include <utility>
 #include <variant>
 #include <vector>
+
+module oh_my_agent_sdk.domain.models;
+
+import cppan.json;
+import cppan.wire;
+import oh_my_agent_sdk.domain.errors;
 
 namespace oh_my_agent_sdk::domain {
 namespace {

@@ -49,29 +49,38 @@ void check_file(const fs::path& path, const fs::path& root,
   std::size_t line_number = 0;
   while (std::getline(input, line)) {
     ++line_number;
-    if (line.find("#include") == std::string::npos) continue;
+    const bool include = line.find("#include") != std::string::npos;
+    const bool import = line.find("import ") != std::string::npos;
+    if (!include && !import) continue;
     if (!experimental &&
-        line.find("oh_my_agent_sdk/domain/experimental") !=
-        std::string::npos) {
+        (line.find("oh_my_agent_sdk/domain/experimental") !=
+             std::string::npos ||
+         line.find("oh_my_agent_sdk.domain.experimental") !=
+             std::string::npos)) {
       fail(path, "stable layer includes experimental at line " +
                      std::to_string(line_number));
     }
     if (domain) {
       if (line.find("oh_my_agent_sdk/runtime/") != std::string::npos ||
-          line.find("oh_my_agent_sdk/service/") != std::string::npos) {
+          line.find("oh_my_agent_sdk/service/") != std::string::npos ||
+          line.find("oh_my_agent_sdk.runtime.") != std::string::npos ||
+          line.find("oh_my_agent_sdk.service.") != std::string::npos) {
         fail(path, "domain layer includes outward layer at line " +
                        std::to_string(line_number));
       }
-      for (const std::string_view forbidden : kDomainForbiddenIncludes) {
-        if (line.find(forbidden) != std::string::npos) {
-          fail(path, "forbidden I/O or concurrency include " +
-                         std::string(forbidden) + " at line " +
-                         std::to_string(line_number));
+      if (include) {
+        for (const std::string_view forbidden : kDomainForbiddenIncludes) {
+          if (line.find(forbidden) != std::string::npos) {
+            fail(path, "forbidden I/O or concurrency include " +
+                           std::string(forbidden) + " at line " +
+                           std::to_string(line_number));
+          }
         }
       }
     }
     if (runtime &&
-        line.find("oh_my_agent_sdk/service/") != std::string::npos) {
+        (line.find("oh_my_agent_sdk/service/") != std::string::npos ||
+         line.find("oh_my_agent_sdk.service.") != std::string::npos)) {
       fail(path, "runtime layer includes service layer at line " +
                      std::to_string(line_number));
     }
@@ -90,7 +99,7 @@ void scan_directory(const fs::path& directory, const fs::path& root,
          fs::recursive_directory_iterator(directory)) {
       if (!entry.is_regular_file()) continue;
       const fs::path& path = entry.path();
-      if (path.extension() != ".hpp" && path.extension() != ".cpp") continue;
+      if (path.extension() != ".cppm" && path.extension() != ".cpp") continue;
       check_file(path, root, layer);
     }
     return;
@@ -99,7 +108,7 @@ void scan_directory(const fs::path& directory, const fs::path& root,
        fs::directory_iterator(directory)) {
     if (!entry.is_regular_file()) continue;
     const fs::path& path = entry.path();
-    if (path.extension() != ".hpp" && path.extension() != ".cpp") continue;
+    if (path.extension() != ".cppm" && path.extension() != ".cpp") continue;
     check_file(path, root, layer);
   }
 }

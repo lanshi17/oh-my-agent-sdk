@@ -3,20 +3,23 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
-#include "cppan/json.hpp"
-#include "oh_my_agent_sdk/domain/errors.hpp"
-#include "oh_my_agent_sdk/domain/models.hpp"
-#include "oh_my_agent_sdk/domain/runs.hpp"
-#include "oh_my_agent_sdk/runtime/client.hpp"
-#include "oh_my_agent_sdk/service/harness.hpp"
+import cppan.json;
+import cppan.wire;
+import oh_my_agent_sdk.domain.errors;
+import oh_my_agent_sdk.domain.models;
+import oh_my_agent_sdk.domain.runs;
+import oh_my_agent_sdk.runtime.client;
+import oh_my_agent_sdk.service.harness;
 
 struct oms_cancellation {
   oh_my_agent_sdk::runtime::CancellationToken *token = nullptr;

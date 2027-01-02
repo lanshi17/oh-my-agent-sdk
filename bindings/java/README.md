@@ -22,7 +22,7 @@ The JNI shared library is built by CMake during Maven's `generate-resources` pha
 
 - JDK 21+ (tested on JDK 21 and 25)
 - Jackson Databind
-- CMake 3.28+, a C++23 compiler and CMake JNI discovery for building the native library
+- CMake 3.28+ with Ninja, a C++23 compiler with module support (GCC 14+ or LLVM Clang 16+; AppleClang is not supported), and CMake JNI discovery for building the native library
 - A compatible runtime: pass `dsh_bin` / `AgentHarnessConfig.dshBin`, or install `dsh-pi` on `PATH` and install `@deepseek-harness-pi/dsh-pi`
 
 ## Usage

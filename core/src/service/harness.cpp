@@ -1,6 +1,6 @@
 // Orchestration service implementation: lazy startup, saved-route selection,
 // Session handles and prompt/command run loops.
-#include "oh_my_agent_sdk/service/harness.hpp"
+module;
 
 #include <cctype>
 #include <filesystem>
@@ -12,8 +12,14 @@
 #include <utility>
 #include <variant>
 
-#include "oh_my_agent_sdk/domain/errors.hpp"
-#include "oh_my_agent_sdk/runtime/client.hpp"
+module oh_my_agent_sdk.service.harness;
+
+import cppan.json;
+import cppan.wire;
+import oh_my_agent_sdk.domain.errors;
+import oh_my_agent_sdk.domain.models;
+import oh_my_agent_sdk.domain.runs;
+import oh_my_agent_sdk.runtime.client;
 
 namespace oh_my_agent_sdk::service {
 

@@ -1,5 +1,5 @@
 // Domain error vocabulary mirrored from the Python SDK.
-#pragma once
+module;
 
 #include <cstdint>
 #include <optional>
@@ -7,9 +7,11 @@
 #include <string>
 #include <utility>
 
-#include "cppan/json.hpp"
+export module oh_my_agent_sdk.domain.errors;
 
-namespace oh_my_agent_sdk::domain {
+import cppan.json;
+
+export namespace oh_my_agent_sdk::domain {
 
 /// Base exception for SDK and runtime failures.
 class HarnessError : public std::runtime_error {

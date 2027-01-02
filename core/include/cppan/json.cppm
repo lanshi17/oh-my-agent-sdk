@@ -8,7 +8,7 @@
 //
 // C++23 throughout: string_view, span, expected, ranges, concepts, designated
 // initializers, [[nodiscard]].
-#pragma once
+module;
 
 #include <algorithm>
 #include <bit>
@@ -26,7 +26,9 @@
 #include <utility>
 #include <vector>
 
-namespace cppan {
+export module cppan.json;
+
+export namespace cppan {
 
 class JsonError : public std::runtime_error {
  public:

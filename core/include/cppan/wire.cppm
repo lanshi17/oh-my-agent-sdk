@@ -7,10 +7,11 @@
 // A port signals a failure by returning std::unexpected(PortError{type, message}),
 // where `type` is the original's exception class name ("ValueError", "TypeError").
 // The diff compares types, because messages are rarely a contract.
-#pragma once
+module;
 
 #include <concepts>
 #include <cstdint>
+#include <expected>
 #include <functional>
 #include <map>
 #include <optional>
@@ -22,20 +23,11 @@
 #include <utility>
 #include <vector>
 
-#include "cppan/json.hpp"
-#include "cppan/profile.hpp"
+export module cppan.wire;
 
-#if CPPAN_HAS_EXPECTED
-#include <expected>
-#endif
+import cppan.json;
 
-#if defined(_WIN32)
-#define CPPAN_EXPORT __declspec(dllexport)
-#else
-#define CPPAN_EXPORT __attribute__((visibility("default")))
-#endif
-
-namespace cppan {
+export namespace cppan {
 
 struct PortError {
   std::string type;
@@ -45,14 +37,8 @@ struct PortError {
 };
 
 // --------------------------------------------------------------------------
-// Result<T> — std::expected on C++23 targets, the same shape on C++20 ones.
-//
-// The wire format needs a value-or-error type. `std::expected` is C++23; a port
-// targeting C++20 gets this small equivalent instead, and the generated code is
-// identical either way because it says `cppan::Result<T>`.
+// Result<T> — std::expected on the C++23 target.
 // --------------------------------------------------------------------------
-
-#if CPPAN_HAS_EXPECTED
 
 template <typename T>
 using Result = std::expected<T, PortError>;
@@ -61,44 +47,6 @@ template <typename T>
 [[nodiscard]] auto unexpected(T&& error) {
   return std::unexpected<std::decay_t<T>>(std::forward<T>(error));
 }
-
-#else
-
-struct Unexpected {
-  PortError error;
-};
-
-template <typename T>
-[[nodiscard]] Unexpected unexpected(T&& error) {
-  return Unexpected{PortError{std::forward<T>(error)}};
-}
-
-template <typename T>
-class Result {
- public:
-  Result(T value) : value_(std::move(value)), has_value_(true) {}
-  Result(Unexpected failure) : error_(std::move(failure.error)), has_value_(false) {}
-  Result(PortError error) : error_(std::move(error)), has_value_(false) {}
-
-  [[nodiscard]] bool has_value() const noexcept { return has_value_; }
-  explicit operator bool() const noexcept { return has_value_; }
-
-  [[nodiscard]] T& value() & { return value_; }
-  [[nodiscard]] const T& value() const& { return value_; }
-  [[nodiscard]] T&& value() && { return std::move(value_); }
-  [[nodiscard]] T* operator->() { return &value_; }
-  [[nodiscard]] const T* operator->() const { return &value_; }
-  [[nodiscard]] T& operator*() { return value_; }
-  [[nodiscard]] const T& operator*() const { return value_; }
-  [[nodiscard]] const PortError& error() const { return error_; }
-
- private:
-  T value_{};
-  PortError error_{};
-  bool has_value_ = false;
-};
-
-#endif
 
 using Fn = std::function<Json(const std::vector<Json>&)>;
 

@@ -1,13 +1,19 @@
 // Pure run-domain semantics mirrored from the Python SDK.
-#include "oh_my_agent_sdk/domain/runs.hpp"
+module;
 
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "oh_my_agent_sdk_domain_runs/port.hpp"
+module oh_my_agent_sdk.domain.runs;
+
+import cppan.json;
+import cppan.wire;
+import oh_my_agent_sdk.domain.models;
+import oh_my_agent_sdk_domain_runs.port;
 
 namespace oh_my_agent_sdk::domain {
 namespace {
