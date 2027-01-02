@@ -1,0 +1,49 @@
+[build-system]
+requires = ["scikit-build-core>=1.0", "pybind11>=2.13"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "oh-my-agent-sdk"
+version = "0.1.0"
+description = "Python binding over the C++ core for driving dsh-pi and compatible DSH runtimes over stdio JSON-RPC"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = [
+  "LICENSE",
+  "THIRD_PARTY_NOTICES.md",
+  "THIRD_PARTY_LICENSE_DEEPSEEK_HARNESS",
+]
+authors = [{ name = "lanshi17" }]
+dependencies = [
+  "pydantic>=2.12,<3",
+  "oh-my-agent-sdk-runtime-bin==0.1.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/lanshi17/oh-my-agent-sdk"
+Documentation = "https://github.com/lanshi17/oh-my-agent-sdk#readme"
+Issues = "https://github.com/lanshi17/oh-my-agent-sdk/issues"
+Source = "https://github.com/lanshi17/oh-my-agent-sdk"
+
+[project.optional-dependencies]
+test = ["pytest>=8.0"]
+
+[tool.scikit-build]
+cmake.build-type = "Release"
+wheel.packages = ["src/oh_my_agent_sdk"]
+sdist.exclude = ["runtime-bin/**", "tests/**"]
+wheel.exclude = ["**/_native/_core.cpp"]
+
+[tool.scikit-build.sdist.force-include]
+"../../core" = "core"
+"../../runtime" = "runtime"
+"../../interfaces" = "interfaces"
+"../../cmake" = "cmake"
+
+[tool.uv.sources]
+oh-my-agent-sdk-runtime-bin = { path = "runtime-bin", editable = true }
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]

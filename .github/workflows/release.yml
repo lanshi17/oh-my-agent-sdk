@@ -15,9 +15,21 @@ concurrency:
 
 jobs:
   python-build:
-    name: Build Python distributions
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    name: Python wheel ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64
+            runner: ubuntu-24.04
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+          - target: macos-arm64
+            runner: macos-latest
+          - target: macos-x64
+            runner: macos-15-intel
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -27,14 +39,15 @@ jobs:
           python-version: '3.12'
       - name: Verify tag matches package versions
         if: github.ref_type == 'tag'
+        shell: bash
         run: |
           python - <<'PY'
           import os
           import tomllib
           from pathlib import Path
 
-          version = tomllib.loads(Path("python/pyproject.toml").read_text())["project"]["version"]
-          runtime_version = tomllib.loads(Path("python/runtime-bin/pyproject.toml").read_text())["project"]["version"]
+          version = tomllib.loads(Path("bindings/python/pyproject.toml").read_text())["project"]["version"]
+          runtime_version = tomllib.loads(Path("bindings/python/runtime-bin/pyproject.toml").read_text())["project"]["version"]
           if runtime_version != version:
               raise SystemExit(f"runtime-bin version {runtime_version!r} must match SDK version {version!r}")
           expected = f"v{version}"
@@ -42,15 +55,20 @@ jobs:
           if actual != expected:
               raise SystemExit(f"tag {actual!r} must match {expected!r}")
           PY
-      - run: python -m pip install build twine==6.2.0
-      - run: python -m build
-        working-directory: python
-      - run: python -m twine check dist/*
-        working-directory: python
+      - run: python -m pip install cibuildwheel
+      - name: Build platform wheels
+        run: python -m cibuildwheel --output-dir bindings/python/dist bindings/python
+        env:
+          CIBW_BUILD: "cp310-* cp311-* cp312-* cp313-* cp314-*"
+          CIBW_SKIP: "pp* *musllinux*"
+          CIBW_BEFORE_ALL_LINUX: "dnf install -y cmake gcc-c++"
+      - run: python -m pip install twine==6.2.0
+      - run: python -m twine check dist/*.whl
+        working-directory: bindings/python
       - uses: actions/upload-artifact@v7.0.1
         with:
-          name: python-dist
-          path: python/dist/
+          name: python-sdk-${{ matrix.target }}
+          path: bindings/python/dist/*.whl
           if-no-files-found: error
           retention-days: 7
 
@@ -91,8 +109,8 @@ jobs:
           import tomllib
           from pathlib import Path
 
-          version = tomllib.loads(Path("python/pyproject.toml").read_text())["project"]["version"]
-          runtime_version = tomllib.loads(Path("python/runtime-bin/pyproject.toml").read_text())["project"]["version"]
+          version = tomllib.loads(Path("bindings/python/pyproject.toml").read_text())["project"]["version"]
+          runtime_version = tomllib.loads(Path("bindings/python/runtime-bin/pyproject.toml").read_text())["project"]["version"]
           if runtime_version != version:
               raise SystemExit(f"runtime-bin version {runtime_version!r} must match SDK version {version!r}")
           expected = f"v{version}"
@@ -105,18 +123,19 @@ jobs:
       - name: Build runtime payload
         shell: bash
         run: python runtime-bin/build_runtime.py
+        working-directory: bindings/python
       - name: Build runtime wheel
         shell: bash
-        working-directory: python/runtime-bin
+        working-directory: bindings/python/runtime-bin
         run: python -m build --wheel
       - name: Check runtime wheel metadata
         shell: bash
-        working-directory: python/runtime-bin
+        working-directory: bindings/python/runtime-bin
         run: python -m twine check dist/*.whl
       - uses: actions/upload-artifact@v7.0.1
         with:
           name: python-runtime-${{ matrix.target }}
-          path: python/runtime-bin/dist/*.whl
+          path: bindings/python/runtime-bin/dist/*.whl
           if-no-files-found: error
           retention-days: 7
 
@@ -145,8 +164,8 @@ jobs:
           import tomllib
           from pathlib import Path
 
-          version = tomllib.loads(Path("python/runtime-bin/pyproject.toml").read_text())["project"]["version"]
-          platforms = json.loads(Path("python/runtime-bin/platforms.json").read_text())
+          version = tomllib.loads(Path("bindings/python/runtime-bin/pyproject.toml").read_text())["project"]["version"]
+          platforms = json.loads(Path("bindings/python/runtime-bin/platforms.json").read_text())
           expected = sorted(
               f"oh_my_agent_sdk_runtime_bin-{version}-py3-none-{value['tag']}.whl"
               for value in platforms.values()
@@ -188,8 +207,6 @@ jobs:
             runner: macos-latest
           - target: macos-x64
             runner: macos-15-intel
-          - target: win-x64
-            runner: windows-2025
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -199,7 +216,7 @@ jobs:
           python-version: '3.12'
       - uses: actions/download-artifact@v8.0.1
         with:
-          name: python-dist
+          name: python-sdk-${{ matrix.target }}
           path: dist-sdk
       - uses: actions/download-artifact@v8.0.1
         with:
@@ -209,9 +226,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdk="$(find dist-sdk -maxdepth 1 -name 'oh_my_agent_sdk-*.whl' -print -quit)"
+          sdk="$(find dist-sdk -maxdepth 1 -name 'oh_my_agent_sdk-*-cp312-*.whl' -print -quit)"
           runtime="$(find dist-runtime -maxdepth 1 -name 'oh_my_agent_sdk_runtime_bin-*.whl' -print -quit)"
-          python python/scripts/smoke_runtime.py --sdk-wheel "$sdk" --runtime-wheel "$runtime"
+          python scripts/smoke_runtime.py --sdk-wheel "$sdk" --runtime-wheel "$runtime"
 
   publish-python-runtime:
     name: Publish Python runtime wheels to PyPI
@@ -234,7 +251,7 @@ jobs:
 
   publish-python:
     name: Publish SDK to PyPI
-    needs: [python-build, publish-python-runtime]
+    needs: [python-build, python-installed-smoke, publish-python-runtime]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: pypi
@@ -244,8 +261,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8.0.1
         with:
-          name: python-dist
+          pattern: python-sdk-*
           path: dist
+          merge-multiple: true
       - name: Publish SDK distributions
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
@@ -254,7 +272,7 @@ jobs:
   java-build:
     name: Build Java jar
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -265,10 +283,10 @@ jobs:
           java-version: '21'
           cache: maven
       - run: mvn -B -DskipTests package
-        working-directory: java
+        working-directory: bindings/java
       - uses: actions/upload-artifact@v7.0.1
         with:
           name: java-dist
-          path: java/target/oh-my-agent-sdk-0.1.0.jar
+          path: bindings/java/target/oh-my-agent-sdk-0.1.0.jar
           if-no-files-found: error
           retention-days: 7

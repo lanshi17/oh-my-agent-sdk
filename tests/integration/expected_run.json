@@ -1,0 +1,7 @@
+{
+  "sessionId": "integration-1",
+  "finalResponse": "integration answer",
+  "finishReason": "completed",
+  "eventTypes": ["agent/inbox/spliced", "assistant/message", "turn/end"],
+  "notificationMethods": ["session.event", "session.status", "session.event", "session.event", "session.status"]
+}
