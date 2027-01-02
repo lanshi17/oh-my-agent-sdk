@@ -90,7 +90,8 @@ class ArchitectureTest {
                 "runtime/QueryResponse.java",
                 "service/AgentHarnessConfig.java",
                 "service/AgentHarness.java",
-                "service/Session.java");
+                "service/Session.java",
+                "domain/experimental/package-info.java");
         List<String> missing = expected.stream()
                 .filter(path -> !Files.isRegularFile(SOURCE_ROOT.resolve(path)))
                 .sorted()
@@ -178,5 +179,23 @@ class ArchitectureTest {
             }
         }
         assertEquals(Map.of(), violations, "domain layer contains I/O: " + violations);
+    }
+
+    @Test
+    void stableLayersNeverImportExperimental() throws IOException {
+        List<String> violations = new ArrayList<>();
+        for (Path file : mainSources()) {
+            String relative = SOURCE_ROOT.relativize(file).toString().replace('\\', '/');
+            if (relative.startsWith("domain/experimental/")) {
+                continue;
+            }
+            for (String imported : imports(file)) {
+                if (imported.equals(BASE_PACKAGE + ".domain.experimental")
+                        || imported.startsWith(BASE_PACKAGE + ".domain.experimental.")) {
+                    violations.add(relative + " imports " + imported);
+                }
+            }
+        }
+        assertEquals(List.of(), violations, "stable layers import experimental types: " + violations);
     }
 }

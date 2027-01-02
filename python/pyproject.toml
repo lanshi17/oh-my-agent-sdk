@@ -9,10 +9,15 @@ description = "Python SDK for driving dsh-pi and compatible DSH runtimes over st
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
-license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+license-files = [
+  "LICENSE",
+  "THIRD_PARTY_NOTICES.md",
+  "THIRD_PARTY_LICENSE_DEEPSEEK_HARNESS",
+]
 authors = [{ name = "lanshi17" }]
 dependencies = [
   "pydantic>=2.12,<3",
+  "oh-my-agent-sdk-runtime-bin==0.1.0",
 ]
 
 [project.urls]
@@ -23,6 +28,9 @@ Source = "https://github.com/lanshi17/oh-my-agent-sdk"
 
 [project.optional-dependencies]
 test = ["pytest>=8.0"]
+
+[tool.uv.sources]
+oh-my-agent-sdk-runtime-bin = { path = "runtime-bin", editable = true }
 
 [tool.pytest.ini_options]
 addopts = "-q"
@@ -36,3 +44,4 @@ core-metadata-version = "2.4"
 [tool.hatch.build.targets.sdist]
 # Twine 6.2.0, used by the release job, accepts core metadata through 2.4.
 core-metadata-version = "2.4"
+exclude = ["runtime-bin/**"]

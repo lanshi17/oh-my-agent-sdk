@@ -196,13 +196,19 @@ timeout and protocol failures throw. `JsonRpcException` exposes `code()` and
 The module follows the repository layering contract:
 
 ```text
-service/ (AgentHarness, Session) -> runtime/ (HarnessClient, stdio JSON-RPC) -> domain/ (models, errors, runs)
+service/ (AgentHarness, Session) -> runtime/ (HarnessClient, stdio JSON-RPC) -> domain/ (models, errors, runs, experimental)
 ```
 
 `runtime/` is the Java name for the interface layer because `interface` is a
 reserved keyword. See the repository
 [ARCHITECTURE.md](https://github.com/lanshi17/oh-my-agent-sdk/blob/master/ARCHITECTURE.md).
 The architecture gate lives in `src/test/java/.../architecture/ArchitectureTest.java`.
+
+Experimental feature modules live under
+`io.github.lanshi17.ohmyagent.sdk.domain.experimental`. They follow the domain
+rules (domain-only dependencies, no I/O), are never imported by stable layers,
+and are outside the stable contract; experimental APIs may change or be removed
+without notice.
 
 Run from the `java/` directory:
 
