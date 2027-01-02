@@ -26,6 +26,27 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - name: Install native module toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+          choose() {
+            for candidate in g++ g++-15 g++-14; do
+              if command -v "$candidate" >/dev/null && [ "$("$candidate" -dumpversion | cut -d. -f1)" -ge 14 ]; then
+                echo "$candidate"
+                return 0
+              fi
+            done
+            return 1
+          }
+          if ! cxx="$(choose)"; then
+            sudo apt-get install -y g++-14
+            cxx="g++-14"
+          fi
+          cc="${cxx/g++/gcc}"
+          echo "CC=$cc" >> "$GITHUB_ENV"
+          echo "CXX=$cxx" >> "$GITHUB_ENV"
+          echo "CMAKE_GENERATOR=Ninja" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v6.3.0
         with:
           python-version: ${{ matrix.python }}
@@ -42,6 +63,27 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - name: Install native module toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+          choose() {
+            for candidate in g++ g++-15 g++-14; do
+              if command -v "$candidate" >/dev/null && [ "$("$candidate" -dumpversion | cut -d. -f1)" -ge 14 ]; then
+                echo "$candidate"
+                return 0
+              fi
+            done
+            return 1
+          }
+          if ! cxx="$(choose)"; then
+            sudo apt-get install -y g++-14
+            cxx="g++-14"
+          fi
+          cc="${cxx/g++/gcc}"
+          echo "CC=$cc" >> "$GITHUB_ENV"
+          echo "CXX=$cxx" >> "$GITHUB_ENV"
+          echo "CMAKE_GENERATOR=Ninja" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
@@ -59,6 +101,27 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - name: Install native module toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+          choose() {
+            for candidate in g++ g++-15 g++-14; do
+              if command -v "$candidate" >/dev/null && [ "$("$candidate" -dumpversion | cut -d. -f1)" -ge 14 ]; then
+                echo "$candidate"
+                return 0
+              fi
+            done
+            return 1
+          }
+          if ! cxx="$(choose)"; then
+            sudo apt-get install -y g++-14
+            cxx="g++-14"
+          fi
+          cc="${cxx/g++/gcc}"
+          echo "CC=$cc" >> "$GITHUB_ENV"
+          echo "CXX=$cxx" >> "$GITHUB_ENV"
+          echo "CMAKE_GENERATOR=Ninja" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
@@ -109,6 +172,27 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - name: Install native module toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+          choose() {
+            for candidate in g++ g++-15 g++-14; do
+              if command -v "$candidate" >/dev/null && [ "$("$candidate" -dumpversion | cut -d. -f1)" -ge 14 ]; then
+                echo "$candidate"
+                return 0
+              fi
+            done
+            return 1
+          }
+          if ! cxx="$(choose)"; then
+            sudo apt-get install -y g++-14
+            cxx="g++-14"
+          fi
+          cc="${cxx/g++/gcc}"
+          echo "CC=$cc" >> "$GITHUB_ENV"
+          echo "CXX=$cxx" >> "$GITHUB_ENV"
+          echo "CMAKE_GENERATOR=Ninja" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
@@ -125,6 +209,27 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Install native module toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+          choose() {
+            for candidate in g++ g++-15 g++-14; do
+              if command -v "$candidate" >/dev/null && [ "$("$candidate" -dumpversion | cut -d. -f1)" -ge 14 ]; then
+                echo "$candidate"
+                return 0
+              fi
+            done
+            return 1
+          }
+          if ! cxx="$(choose)"; then
+            sudo apt-get install -y g++-14
+            cxx="g++-14"
+          fi
+          cc="${cxx/g++/gcc}"
+          echo "CC=$cc" >> "$GITHUB_ENV"
+          echo "CXX=$cxx" >> "$GITHUB_ENV"
+          echo "CMAKE_GENERATOR=Ninja" >> "$GITHUB_ENV"
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build -j
       - run: ctest --test-dir build --output-on-failure

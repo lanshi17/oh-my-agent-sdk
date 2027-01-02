@@ -96,8 +96,9 @@ long as they link an ABI-compatible native core.
 ## Enforced gates
 
 - C++ (`tests/core/architecture_tests.cpp`): domain purity/I/O-free includes;
-  runtime never includes service; service never includes experimental; stable
-  layers never include `domain/experimental`.
+  runtime never imports service; service never imports experimental; stable
+  layers never import `domain.experimental`. C++ interfaces are `.cppm`
+  modules and implementations are `.cpp` files.
 - C ABI (`tests/abi/c_api_tests.cpp`): error mapping, ownership, handle
   lifecycle, timeout and argument validation on the boundary.
 - Integration (`tests/integration/`): Python, Java and C++ tests all drive the

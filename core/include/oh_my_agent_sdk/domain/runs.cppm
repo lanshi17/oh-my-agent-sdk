@@ -1,5 +1,5 @@
 // Pure run-domain semantics: event projection and activity state.
-#pragma once
+module;
 
 #include <functional>
 #include <optional>
@@ -8,10 +8,13 @@
 #include <string_view>
 #include <vector>
 
-#include "cppan/wire.hpp"
-#include "oh_my_agent_sdk/domain/models.hpp"
+export module oh_my_agent_sdk.domain.runs;
 
-namespace oh_my_agent_sdk::domain {
+import cppan.wire;
+import cppan.json;
+import oh_my_agent_sdk.domain.models;
+
+export namespace oh_my_agent_sdk::domain {
 
 /// Completed input with result text, outcome, root events and Session-tree notifications.
 struct RunResult {

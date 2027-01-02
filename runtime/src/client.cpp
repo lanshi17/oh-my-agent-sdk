@@ -1,6 +1,6 @@
 // Runtime interface implementation: POSIX subprocess transport, JSON-RPC framing,
 // reader/stderr pumps, subscriptions and request correlation.
-#include "oh_my_agent_sdk/runtime/client.hpp"
+module;
 
 #include <algorithm>
 #include <cerrno>
@@ -36,13 +36,17 @@
 #include <variant>
 #include <vector>
 
-#include "cppan/json.hpp"
+module oh_my_agent_sdk.runtime.client;
+
+import cppan.json;
+import cppan.wire;
+import oh_my_agent_sdk.domain.errors;
+import oh_my_agent_sdk.domain.models;
 
 #ifdef __APPLE__
 [[nodiscard]] char** process_environ() { return *_NSGetEnviron(); }
 #else
-extern char** environ;
-[[nodiscard]] char** process_environ() { return environ; }
+[[nodiscard]] char** process_environ() { return ::environ; }
 #endif
 
 namespace oh_my_agent_sdk::runtime {

@@ -1,5 +1,5 @@
 // Runtime interface: synchronous JSON-RPC client over a dsh stdio subprocess.
-#pragma once
+module;
 
 #include <atomic>
 #include <chrono>
@@ -14,10 +14,13 @@
 #include <variant>
 #include <vector>
 
-#include "oh_my_agent_sdk/domain/errors.hpp"
-#include "oh_my_agent_sdk/domain/models.hpp"
+export module oh_my_agent_sdk.runtime.client;
 
-namespace oh_my_agent_sdk::runtime {
+import oh_my_agent_sdk.domain.errors;
+import cppan.json;
+import oh_my_agent_sdk.domain.models;
+
+export namespace oh_my_agent_sdk::runtime {
 
 using domain::InitializeResponse;
 using domain::IncomingRequest;

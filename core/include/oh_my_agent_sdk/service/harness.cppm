@@ -1,5 +1,5 @@
 // Orchestration service: high-level harness and session lifecycle.
-#pragma once
+module;
 
 #include <cstdint>
 #include <map>
@@ -9,11 +9,14 @@
 #include <string_view>
 #include <vector>
 
-#include "oh_my_agent_sdk/domain/models.hpp"
-#include "oh_my_agent_sdk/domain/runs.hpp"
-#include "oh_my_agent_sdk/runtime/client.hpp"
+export module oh_my_agent_sdk.service.harness;
 
-namespace oh_my_agent_sdk::service {
+import oh_my_agent_sdk.domain.models;
+import cppan.json;
+import oh_my_agent_sdk.domain.runs;
+import oh_my_agent_sdk.runtime.client;
+
+export namespace oh_my_agent_sdk::service {
 
 using domain::JsonObject;
 using domain::Notification;

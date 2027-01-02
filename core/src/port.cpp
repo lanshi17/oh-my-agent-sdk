@@ -4,15 +4,19 @@
 // The functions are deliberately strict about malformed data: non-object events
 // fail the same way Python's `.get` calls do, and a malformed `turn/end` reason
 // is an SdkProtocolError rather than a silent None.
-#include "oh_my_agent_sdk_domain_runs/port.hpp"
+module;
 
 #include <charconv>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
-#include "cppan/profile.hpp"
+module oh_my_agent_sdk_domain_runs.port;
+
+import cppan.json;
+import cppan.wire;
 
 namespace {
 

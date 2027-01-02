@@ -4,12 +4,13 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
-#include "cppan/json.hpp"
-#include "oh_my_agent_sdk/domain/errors.hpp"
-#include "oh_my_agent_sdk/domain/models.hpp"
-#include "oh_my_agent_sdk/domain/runs.hpp"
+import cppan.json;
+import oh_my_agent_sdk.domain.errors;
+import oh_my_agent_sdk.domain.models;
+import oh_my_agent_sdk.domain.runs;
 
 namespace {
 

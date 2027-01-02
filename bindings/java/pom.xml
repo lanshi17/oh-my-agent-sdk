@@ -64,6 +64,7 @@
                 <exec executable="cmake" failonerror="true">
                   <arg value="-S"/><arg value="${project.basedir}/../.."/>
                   <arg value="-B"/><arg value="${project.build.directory}/cmake-native"/>
+                  <arg value="-G"/><arg value="Ninja"/>
                   <arg value="-DOH_MY_AGENT_SDK_BUILD_JAVA_BINDING=ON"/>
                   <arg value="-DOH_MY_AGENT_SDK_BUILD_BENCHMARKS=OFF"/>
                   <arg value="-DBUILD_TESTING=OFF"/>

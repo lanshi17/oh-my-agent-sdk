@@ -1,5 +1,5 @@
 // Domain wire models and strict validation mirrored from the Python SDK.
-#pragma once
+module;
 
 #include <cstdint>
 #include <optional>
@@ -7,10 +7,13 @@
 #include <variant>
 #include <vector>
 
-#include "cppan/wire.hpp"
-#include "oh_my_agent_sdk/domain/errors.hpp"
+export module oh_my_agent_sdk.domain.models;
 
-namespace oh_my_agent_sdk::domain {
+import cppan.wire;
+import cppan.json;
+import oh_my_agent_sdk.domain.errors;
+
+export namespace oh_my_agent_sdk::domain {
 
 using JsonScalar = cppan::Json;
 using JsonValue = cppan::Json;

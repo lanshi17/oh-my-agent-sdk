@@ -6,8 +6,9 @@
 #include <string>
 #include <string_view>
 
-#include "cppan/json.hpp"
 #include "oh_my_agent_sdk/c_api.h"
+
+import cppan.json;
 
 namespace {
 
