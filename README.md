@@ -10,8 +10,9 @@ The runtime stays responsible for the agent loop, tools, sessions, credentials a
 | --- | --- | --- | --- |
 | Python | [`python/`](python/README.md) | PyPI `oh-my-agent-sdk`, module `oh_my_agent_sdk` | Python >= 3.10, `pydantic>=2.12,<3`; runtime bundled by platform wheel |
 | Java | [`java/`](java/README.md) | Maven `io.github.lanshi17:oh-my-agent-sdk` | Java 21+, Jackson Databind; install a compatible runtime separately |
+| C++ | [`cpp/`](cpp/README.md) | CMake static libraries `oh_my_agent_sdk_domain`, `oh_my_agent_sdk_runtime`, `oh_my_agent_sdk_service` | C++23 compiler (GCC 13+), CMake 3.28+, POSIX runtime; explicit `dsh_bin` or `dsh-pi` on `PATH` |
 
-Both implementations are layered as `domain` → runtime interface (`interface/` in Python, `runtime/` in Java because `interface` is a Java keyword) → orchestration `service`. See [ARCHITECTURE.md](ARCHITECTURE.md) for directory responsibilities, enforced dependency rules and the contract new language SDKs implement.
+The implementations are layered as `domain` → runtime interface (`interface/` in Python, `runtime/` in Java and C++ because `interface` is a Java keyword) → orchestration `service`. See [ARCHITECTURE.md](ARCHITECTURE.md) for directory responsibilities, enforced dependency rules and the contract new language SDKs implement.
 
 ## Runtime installation
 
@@ -70,11 +71,12 @@ Language-specific guides:
 
 - [Python SDK guide](python/README.md)
 - [Java SDK guide](java/README.md)
+- [C++ SDK guide](cpp/README.md)
 - [Architecture and multi-language boundary](ARCHITECTURE.md)
 
 ## Shared contract
 
-Both SDKs speak the same newline-delimited JSON-RPC stdio protocol and preserve the same domain semantics:
+The language SDKs speak the same newline-delimited JSON-RPC stdio protocol and preserve the same domain semantics:
 
 - wire models and validation (`domain/models`): initialize, command execution, approval and user-question payloads
 - error vocabulary (`domain/errors`): harness, transport-closed, protocol, validation, timeout and JSON-RPC errors
@@ -105,10 +107,20 @@ mvn test
 mvn verify
 ```
 
+The C++ SDK (from `cpp/`):
+
+```sh
+cmake -S . -B build
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+cpp-anything gate .   # when cpp-anything is installed
+```
+
 CI runs Python tests on 3.10/3.13/3.14, Python package builds, the bundled
-Linux runtime wheel plus installed-wheel smoke, and Java verification on 21/25.
-Release tags build runtime wheels natively for all five supported platforms,
-then publish `oh-my-agent-sdk-runtime-bin` before `oh-my-agent-sdk`.
+Linux runtime wheel plus installed-wheel smoke, Java verification on 21/25, and
+the C++ CMake build with CTest checks. Release tags build runtime wheels natively
+for all five supported platforms, then publish `oh-my-agent-sdk-runtime-bin`
+before `oh-my-agent-sdk`.
 
 ## License
 

@@ -115,3 +115,15 @@ jobs:
           cache: maven
       - run: mvn -B verify
         working-directory: java
+
+  cpp:
+    name: C++ (gcc, c++23)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build cpp/build -j
+      - run: ctest --test-dir cpp/build --output-on-failure

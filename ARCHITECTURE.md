@@ -32,11 +32,37 @@ java/                    Java SDK (Maven `io.github.lanshi17:oh-my-agent-sdk`)
     runtime/             runtime interface: HarnessClient, HarnessConfig, subscriptions
     service/             AgentHarness, AgentHarnessConfig, Session
   src/test/java/.../architecture/ArchitectureTest.java
+cpp/                     C++ SDK (C++23, CMake static libraries `oh_my_agent_sdk_domain`,
+                         `oh_my_agent_sdk_runtime`, `oh_my_agent_sdk_service`)
+  include/oh_my_agent_sdk/domain/
+    errors.hpp           error vocabulary
+    models.hpp           wire models and strict validation
+    runs.hpp             RunResult, RunActivity, final_response, finish_reason
+    experimental/        reserved opt-in experimental namespace
+  include/oh_my_agent_sdk/runtime/
+    client.hpp           HarnessClient, HarnessConfig, NotificationSubscription,
+                         CancellationToken, SavedRoute, QueryResponse
+  include/oh_my_agent_sdk/service/
+    harness.hpp          AgentHarness, AgentHarnessConfig, Session, RunOptions
+  src/domain/            models.cpp, runs.cpp
+  src/runtime/           client.cpp (POSIX stdio transport and JSON-RPC client)
+  src/service/           harness.cpp (startup policy, Session run loops)
+  src/port.cpp           cpp-anything port of the domain/runs projection
+  tests/
+    domain_tests.cpp     domain behavior tests
+    sdk_tests.cpp        runtime/service behavior tests
+    architecture_tests.cpp
+                         layer purity/import gate
 ```
 
 The Python `interface/` layer is named `runtime/` in Java because `interface` is
 a reserved Java keyword. It owns the same responsibilities and obeys the same
 dependency direction.
+
+The `cpp/` package implements the full `domain` → `runtime` → `service` stack
+under the same dependency direction. Its runtime launches a POSIX stdio
+subprocess via an explicit `dsh_bin` or `dsh-pi` on `PATH`; the Python bundled
+platform-wheel resolver is not part of the C++ package.
 
 ## Directory responsibilities
 
@@ -62,6 +88,14 @@ Java — `java/src/test/java/.../architecture/ArchitectureTest.java`:
 - `domain` imports only `domain` packages and pure data libraries, never `java.io`, `java.nio.file`, `java.net`, concurrency, logging or process APIs
 - `runtime` imports only `domain` and `runtime`, never `service`
 - `service` imports `domain`, `runtime` and `service`; it never reaches into runtime internals outside the public runtime API
+
+C++ — `cpp/tests/architecture_tests.cpp`:
+
+- `domain` sources include only standard-library headers and `domain` headers; I/O, process, concurrency and logging headers are rejected
+- `domain` never includes `runtime/`, `service/` or `domain/experimental`
+- `runtime` may use process, filesystem and concurrency facilities, includes `domain` and `runtime`, and never includes `service` or `domain/experimental`
+- `service` includes `domain`, `runtime` and `service`, and never includes `domain/experimental`
+- `domain/experimental` follows the `domain` rules (domain-only imports, no I/O); stable layers never include `domain/experimental`
 
 ## Multi-language SDK boundary
 
