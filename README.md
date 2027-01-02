@@ -28,7 +28,7 @@ scripts/                 Installed-wheel smoke (`smoke_runtime.py`)
 
 | Language | Directory | Distribution | Requirements |
 | --- | --- | --- | --- |
-| C++ | [`core/`](core/README.md) + [`runtime/`](runtime) + [`interfaces/c/`](interfaces/c) | CMake static libraries `oh_my_agent_sdk_cppan`, `oh_my_agent_sdk_domain`, `oh_my_agent_sdk_runtime`, `oh_my_agent_sdk_service`, `oh_my_agent_sdk_c` | C++23 compiler with module support (GCC 14+ or Clang 16+), CMake 3.28+, Ninja; POSIX runtime; explicit `dsh_bin` or `dsh-pi` on `PATH` |
+| C++ | [`core/`](core/README.md) + [`runtime/`](runtime) + [`interfaces/c/`](interfaces/c) | CMake static libraries `oh_my_agent_sdk_cppan`, `oh_my_agent_sdk_domain`, `oh_my_agent_sdk_runtime`, `oh_my_agent_sdk_service`, `oh_my_agent_sdk_c` | C++23 compiler with module support (GCC 14+ or LLVM Clang 16+; AppleClang is not supported), CMake 3.28+, Ninja; POSIX runtime; explicit `dsh_bin` or `dsh-pi` on `PATH` |
 | Python | [`bindings/python/`](bindings/python/README.md) | PyPI `oh-my-agent-sdk`, module `oh_my_agent_sdk` | Python >= 3.10, `pydantic>=2.12,<3`, native extension built with CMake + pybind11; runtime bundled by platform wheel |
 | Java | [`bindings/java/`](bindings/java/README.md) | Maven `io.github.lanshi17:oh-my-agent-sdk` | Java 21+, Jackson Databind, JNI library built with CMake; install a compatible runtime separately |
 
@@ -36,7 +36,7 @@ Python and Java keep their language-facing API (`HarnessClient`, `AgentHarness`,
 
 ## Build and test
 
-Requirements: CMake >= 3.28 with Ninja, a C++23 compiler with module support (GCC 14+ or Clang 16+), JDK 21+ and Maven for the Java binding, Python 3.10+ for the Python binding.
+Requirements: CMake >= 3.28 with Ninja, a C++23 compiler with module support (GCC 14+ or LLVM Clang 16+; AppleClang is not supported), JDK 21+ and Maven for the Java binding, Python 3.10+ for the Python binding.
 
 ```sh
 # Native core, C ABI, tests, benchmarks and cross-language integration fixture

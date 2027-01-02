@@ -21,7 +21,7 @@ interfaces/c/
 C++ interfaces use `.cppm` C++20 modules and `.cpp` implementation units; the
 C ABI header remains `.h` for C consumers. Module builds require the Ninja
 generator and a compiler with C++ module dependency scanning (GCC 14+ or
-Clang 16+).
+LLVM Clang 16+; AppleClang is not supported).
 
 Build everything from the repository root:
 

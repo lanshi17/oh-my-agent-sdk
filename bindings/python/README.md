@@ -76,6 +76,6 @@ uv pip install --python ../../.venv/bin/python -e ./runtime-bin -e ".[test]"
 uv build --wheel .
 ```
 
-The extension links the repository's C ABI static library built from `core/`, `runtime/` and `interfaces/c/` via `bindings/python/CMakeLists.txt`; source distribution builds use scikit-build-core and require Ninja plus a C++23 compiler with module support (GCC 14+ or Clang 16+). The architecture gate lives in `tests/test_architecture.py` and the cross-language fixture test is `tests/test_integration_fixture.py`.
+The extension links the repository's C ABI static library built from `core/`, `runtime/` and `interfaces/c/` via `bindings/python/CMakeLists.txt`; source distribution builds use scikit-build-core and require Ninja plus a C++23 compiler with module support (GCC 14+ or LLVM Clang 16+; AppleClang is not supported). The architecture gate lives in `tests/test_architecture.py` and the cross-language fixture test is `tests/test_integration_fixture.py`.
 
 The bundled runtime payload package lives in [`runtime-bin/`](runtime-bin/README.md). Release workflows build runtime wheels natively for all five supported runtime platforms, and SDK wheels per platform/Python version with cibuildwheel.
