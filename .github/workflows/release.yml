@@ -64,7 +64,7 @@ jobs:
           CIBW_BEFORE_ALL_LINUX: "dnf install -y cmake gcc-c++ ninja-build"
           CIBW_BEFORE_ALL_MACOS: "brew install ninja llvm"
           CIBW_ENVIRONMENT_LINUX: "CMAKE_GENERATOR=Ninja"
-          CIBW_ENVIRONMENT_MACOS: "CMAKE_GENERATOR=Ninja CC=$(brew --prefix llvm)/bin/clang CXX=$(brew --prefix llvm)/bin/clang++"
+          CIBW_ENVIRONMENT_MACOS: 'CMAKE_GENERATOR=Ninja CC="$(brew --prefix llvm)/bin/clang" CXX="$(brew --prefix llvm)/bin/clang++"'
       - run: python -m pip install twine==6.2.0
       - run: python -m twine check dist/*.whl
         working-directory: bindings/python
